@@ -7,6 +7,7 @@ import type {
   PatientProfile,
   PeriodReport,
   RedFlagAlert,
+  TrackingSession,
   VitalsReading,
 } from '../types';
 
@@ -20,13 +21,19 @@ export function latestAirQuality(airQualityHistory: DailyAirQuality[]): DailyAir
   return [...airQualityHistory].sort((a, b) => a.dateKey.localeCompare(b.dateKey)).at(-1);
 }
 
-/** AQI is only "live" when it is dated today (local date). */
+/**
+ * AQI is only "live" when it is a live snapshot dated today (local date).
+ * A same-day 'history' entry is a partial-day average, so it must not
+ * drive today's score or alerts as if it were a current reading.
+ */
 export function freshAirQuality(
   airQualityHistory: DailyAirQuality[],
   now = new Date()
 ): DailyAirQuality | undefined {
   const latest = latestAirQuality(airQualityHistory);
-  return latest && latest.dateKey === toLocalDateKey(now) ? latest : undefined;
+  return latest && latest.source === 'live' && latest.dateKey === toLocalDateKey(now)
+    ? latest
+    : undefined;
 }
 
 export function freshCheckIn(checkIns: CheckInEntry[], now = new Date()): CheckInEntry | undefined {
@@ -449,10 +456,10 @@ export function computeFlareRisk(
     reasons.push(`${Math.round(nightShare * 100)}% of recent coughs occurred overnight.`);
   }
 
-  if (latestAqi && latestAqi.pm25 >= 55) {
+  if (latestAqi && latestAqi.pm25 !== null && latestAqi.pm25 >= 55) {
     score += 20;
     reasons.push(`Elevated PM2.5 (${Math.round(latestAqi.pm25)} µg/m³) increases airway irritation risk.`);
-  } else if (latestAqi && latestAqi.pm25 >= 35) {
+  } else if (latestAqi && latestAqi.pm25 !== null && latestAqi.pm25 >= 35) {
     score += 12;
     reasons.push(`Moderate-high PM2.5 (${Math.round(latestAqi.pm25)} µg/m³) detected today.`);
   }
@@ -527,12 +534,15 @@ export function detectRedFlags(
   }
 
   const latestAqi = freshAirQuality(airQualityHistory, now);
-  if (latestAqi && latestAqi.usAqi >= 100) {
+  if (latestAqi && latestAqi.usAqi !== null && latestAqi.usAqi >= 100) {
     alerts.push({
       id: 'aqi-trigger',
       severity: latestAqi.usAqi >= 150 ? 'critical' : 'warning',
       title: `Poor air quality alert (AQI ${Math.round(latestAqi.usAqi)})`,
-      detail: `PM2.5 is currently ${Math.round(latestAqi.pm25)} µg/m³ in ${latestAqi.cityLabel}.`,
+      detail:
+        latestAqi.pm25 !== null
+          ? `PM2.5 is currently ${Math.round(latestAqi.pm25)} µg/m³ in ${latestAqi.cityLabel}.`
+          : `Air quality is poor in ${latestAqi.cityLabel} (PM2.5 value unavailable).`,
       recommendation: 'Keep windows closed, consider indoor air filtration, and limit strenuous outdoor activity.',
     });
   }
@@ -560,4 +570,76 @@ export function detectRedFlags(
   }
 
   return alerts;
+}
+
+export interface TrackingStats {
+  sessionCount: number;
+  totalDurationSec: number;
+  /** Coughs whose timestamp falls inside a recorded tracking session. */
+  coughsDuringTracking: number;
+  /** Null when no tracking time is recorded — a rate would be invented. */
+  coughsPerTrackedHour: number | null;
+}
+
+/**
+ * Tracking coverage: the denominator cough counts were missing.
+ * Only coughs recorded while the mic was actually on count toward the
+ * per-hour rate; manually added coughs outside a session do not.
+ */
+export function getTrackingStats(
+  events: CoughEvent[],
+  sessions: TrackingSession[]
+): TrackingStats {
+  const valid = sessions.filter((s) => s.endedAt > s.startedAt);
+  const totalDurationSec = valid.reduce(
+    (sum, s) => sum + Math.max(0, Math.round((s.endedAt - s.startedAt) / 1000)),
+    0
+  );
+  const coughsDuringTracking = onlyCoughs(events).filter((e) =>
+    valid.some((s) => e.timestamp >= s.startedAt && e.timestamp <= s.endedAt)
+  ).length;
+  return {
+    sessionCount: valid.length,
+    totalDurationSec,
+    coughsDuringTracking,
+    coughsPerTrackedHour:
+      totalDurationSec > 0
+        ? Math.round((coughsDuringTracking / (totalDurationSec / 3600)) * 10) / 10
+        : null,
+  };
+}
+
+/** "2h 15m", "45m", "30s". Zero stays "0m" so callers can show their own empty text. */
+export function formatTrackedDuration(totalSec: number): string {
+  const sec = Math.max(0, Math.round(totalSec));
+  if (sec < 60) return `${sec}s`;
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.round((sec % 3600) / 60);
+  if (hours === 0) return `${minutes}m`;
+  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+}
+
+/** Minimum paired days before a PM2.5 correlation is shown at all. */
+export const MIN_CORRELATION_PAIRED_DAYS = 10;
+
+/**
+ * PM2.5 vs cough-bout correlation over daily rows. Below 10 paired days
+ * (days that have both a PM2.5 value and a bout count) the result is
+ * null: a correlation from a handful of days is noise dressed as a
+ * finding. The paired-day count is always returned so the UI can show it.
+ */
+export function pm25BoutCorrelation(
+  daily: Array<{ pm25: number | null; bouts: number }>
+): { correlation: number | null; pairedDays: number } {
+  const paired = daily.filter((d) => d.pm25 !== null);
+  if (paired.length < MIN_CORRELATION_PAIRED_DAYS) {
+    return { correlation: null, pairedDays: paired.length };
+  }
+  return {
+    correlation: computePearsonCorrelation(
+      paired.map((d) => d.pm25 as number),
+      paired.map((d) => d.bouts)
+    ),
+    pairedDays: paired.length,
+  };
 }

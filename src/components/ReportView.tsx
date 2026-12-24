@@ -1,10 +1,13 @@
+import { useMemo } from 'react';
 import { Download, Printer, Wind } from 'lucide-react';
 import {
   buildPeriodReports,
   computeFlareRisk,
-  computePearsonCorrelation,
   detectRedFlags,
+  formatTrackedDuration,
   getDailySeries,
+  getTrackingStats,
+  pm25BoutCorrelation,
 } from '../lib/analytics';
 import { formatSleepWindow, hasProfile } from '../lib/seedData';
 import type {
@@ -12,6 +15,7 @@ import type {
   CoughEvent,
   DailyAirQuality,
   PatientProfile,
+  TrackingSession,
   VitalsReading,
 } from '../types';
 
@@ -20,26 +24,31 @@ interface ReportViewProps {
   checkIns: CheckInEntry[];
   airQuality: DailyAirQuality[];
   vitals: VitalsReading[];
+  sessions: TrackingSession[];
   profile: PatientProfile;
 }
 
-export function ReportView({ events, checkIns, airQuality, vitals, profile }: ReportViewProps) {
-  const reports = buildPeriodReports(events, profile);
-  const flareRisk = computeFlareRisk(events, airQuality, checkIns, profile, new Date(), vitals);
-  const alerts = detectRedFlags(events, airQuality, checkIns, profile, new Date(), vitals);
+export function ReportView({ events, checkIns, airQuality, vitals, sessions, profile }: ReportViewProps) {
+  // Memoized analytics: each scans the full event history.
+  const reports = useMemo(() => buildPeriodReports(events, profile), [events, profile]);
+  const flareRisk = useMemo(
+    () => computeFlareRisk(events, airQuality, checkIns, profile, new Date(), vitals),
+    [events, airQuality, checkIns, profile, vitals]
+  );
+  const alerts = useMemo(
+    () => detectRedFlags(events, airQuality, checkIns, profile, new Date(), vitals),
+    [events, airQuality, checkIns, profile, vitals]
+  );
+  const tracking = useMemo(() => getTrackingStats(events, sessions), [events, sessions]);
   const latestCheckIn = [...checkIns].sort((a, b) => b.timestamp - a.timestamp)[0];
   const latestVitals = [...vitals].sort((a, b) => b.timestamp - a.timestamp)[0];
 
-  const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
-  const monthly = getDailySeries(events, aqiMap, 30, profile);
-  const paired = monthly.filter((d) => d.pm25 !== null);
-  const corr =
-    paired.length >= 10
-      ? computePearsonCorrelation(
-          paired.map((d) => d.pm25 as number),
-          paired.map((d) => d.bouts)
-        )
-      : null;
+  const monthly = useMemo(() => {
+    const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
+    return getDailySeries(events, aqiMap, 30, profile);
+  }, [events, airQuality, profile]);
+  const { correlation: corr, pairedDays } = pm25BoutCorrelation(monthly);
+  const paired = { length: pairedDays };
 
   // Tally triggers across check-ins
   const triggerCounts = new Map<string, number>();
@@ -165,6 +174,12 @@ export function ReportView({ events, checkIns, airQuality, vitals, profile }: Re
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[11px] text-slate-600">
+            <strong>Tracking coverage:</strong>{' '}
+            {tracking.totalDurationSec > 0
+              ? `${formatTrackedDuration(tracking.totalDurationSec)} of live tracking across ${tracking.sessionCount} ${tracking.sessionCount === 1 ? 'session' : 'sessions'} · ${tracking.coughsDuringTracking} coughs recorded while tracking · ${tracking.coughsPerTrackedHour} coughs per tracked hour. Counts outside tracked time are not included in the rate.`
+              : 'No tracking time recorded yet, so cough counts above have no per-hour rate. Run live tracking sessions to measure one.'}
+          </p>
         </section>
 
         {/* Subjective + Assessment */}

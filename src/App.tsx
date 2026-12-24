@@ -1,30 +1,60 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckInView } from './components/CheckInView';
-import { LiveTrackerView } from './components/LiveTrackerView';
-import { ReportView } from './components/ReportView';
 import { Sidebar } from './components/Sidebar';
 import { SummaryView } from './components/SummaryView';
-import { TrendsView } from './components/TrendsView';
-import { ScgScanView } from './components/ScgScanView';
 import { ProfileView } from './components/ProfileView';
 import { detectRedFlags } from './lib/analytics';
 import {
-  fetchLiveAirQuality,
+  fetchAirQualityHistoryByCoords,
   fetchLiveAirQualityByCoords,
   getCurrentCoordinates,
+  mergeAirQualityHistory,
+  searchCities,
+  type CityChoice,
 } from './lib/aqi';
 import { clearAllLocalData, loadState, saveState, type RespiraState } from './lib/storage';
-import type { CheckInEntry, CoughEvent, NavTab, PatientProfile, VitalsReading } from './types';
+import type {
+  CheckInEntry,
+  CoughEvent,
+  DailyAirQuality,
+  NavTab,
+  PatientProfile,
+  TrackingSession,
+  VitalsReading,
+} from './types';
+
+// Heavy views load on demand so the Summary screen does not pay for
+// Recharts (Trends), MediaPipe (Live Tracker) or the scan/report code.
+const LiveTrackerView = lazy(() =>
+  import('./components/LiveTrackerView').then((m) => ({ default: m.LiveTrackerView }))
+);
+const TrendsView = lazy(() =>
+  import('./components/TrendsView').then((m) => ({ default: m.TrendsView }))
+);
+const ScgScanView = lazy(() =>
+  import('./components/ScgScanView').then((m) => ({ default: m.ScgScanView }))
+);
+const ReportView = lazy(() =>
+  import('./components/ReportView').then((m) => ({ default: m.ReportView }))
+);
+
+function ViewLoading() {
+  return <p className="text-sm text-slate-400 py-10 text-center">Loading…</p>;
+}
 
 export default function App() {
   const [state, setState] = useState<RespiraState>(() => loadState());
   const [activeTab, setActiveTab] = useState<NavTab>('summary');
   const [isFetchingAqi, setIsFetchingAqi] = useState(false);
   const [aqiError, setAqiError] = useState<string | null>(null);
+  const [cityChoices, setCityChoices] = useState<CityChoice[]>([]);
   const [isTrackingLive, setIsTrackingLive] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
-    saveState(state);
+    // Surface storage failures (full / private mode) instead of losing
+    // data silently. Dismissing hides it until the next failed save.
+    setSaveFailed(!saveState(state));
   }, [state]);
 
   const alerts = useMemo(
@@ -54,6 +84,13 @@ export default function App() {
     }));
   }, []);
 
+  const handleSessionEnd = useCallback((session: TrackingSession) => {
+    setState((prev) => ({
+      ...prev,
+      sessions: [...prev.sessions, session],
+    }));
+  }, []);
+
   const handleAddCheckIn = useCallback((entry: CheckInEntry) => {
     setState((prev) => ({
       ...prev,
@@ -68,20 +105,55 @@ export default function App() {
     }));
   }, []);
 
-  const upsertAqi = useCallback((live: NonNullable<Awaited<ReturnType<typeof fetchLiveAirQuality>>>) => {
-    setState((prev) => {
-      const existsIdx = prev.airQuality.findIndex((a) => a.dateKey === live.dateKey);
-      const updated =
-        existsIdx >= 0
-          ? prev.airQuality.map((a, idx) => (idx === existsIdx ? live : a))
-          : [...prev.airQuality, live];
-      return {
-        ...prev,
-        profile: { ...prev.profile, city: live.cityLabel },
-        airQuality: updated,
-      };
-    });
-  }, []);
+  /**
+   * Store a fresh live snapshot plus daily-average history in one update.
+   * History merges first (past days become daily averages); the live
+   * snapshot then wins for today. See mergeAirQualityHistory for rules.
+   */
+  const applyAirQuality = useCallback(
+    (live: DailyAirQuality, history: DailyAirQuality[]) => {
+      setState((prev) => {
+        const merged = mergeAirQualityHistory(prev.airQuality, history, live.dateKey);
+        const existsIdx = merged.findIndex((a) => a.dateKey === live.dateKey);
+        const updated =
+          existsIdx >= 0
+            ? merged.map((a, idx) => (idx === existsIdx ? live : a))
+            : [...merged, live].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        return {
+          ...prev,
+          profile: { ...prev.profile, city: live.cityLabel },
+          airQuality: updated,
+        };
+      });
+    },
+    []
+  );
+
+  const fetchForCoords = useCallback(
+    async (lat: number, lon: number, knownCityLabel?: string): Promise<boolean> => {
+      const live = await fetchLiveAirQualityByCoords(lat, lon, knownCityLabel);
+      if (!live) return false;
+      // History is best-effort: a failure returns [] and changes nothing.
+      const history = await fetchAirQualityHistoryByCoords(lat, lon, live.cityLabel);
+      applyAirQuality(live, history);
+      return true;
+    },
+    [applyAirQuality]
+  );
+
+  const handleSelectCity = useCallback(
+    async (choice: CityChoice) => {
+      setCityChoices([]);
+      setAqiError(null);
+      setIsFetchingAqi(true);
+      const ok = await fetchForCoords(choice.latitude, choice.longitude, choice.label);
+      setIsFetchingAqi(false);
+      if (!ok) {
+        setAqiError(`Could not fetch live air quality for "${choice.label}".`);
+      }
+    },
+    [fetchForCoords]
+  );
 
   const handleRefreshAqi = useCallback(
     async (city: string) => {
@@ -90,38 +162,59 @@ export default function App() {
         return;
       }
       setAqiError(null);
+      setCityChoices([]);
       setIsFetchingAqi(true);
-      const live = await fetchLiveAirQuality(city);
-      setIsFetchingAqi(false);
-      if (!live) {
+      // Profile city is stored as a label ("Cambridge, England, United
+      // Kingdom"); search by the place name and prefer an exact label
+      // match so Refresh does not ask again for a place already chosen.
+      const query = city.split(',')[0].trim() || city.trim();
+      const choices = await searchCities(query);
+      if (choices.length === 0) {
+        setIsFetchingAqi(false);
         setAqiError(`Could not find live air quality for "${city}".`);
         return;
       }
-      upsertAqi(live);
+      const exact = choices.find(
+        (c) => c.label.toLowerCase() === city.trim().toLowerCase()
+      );
+      if (exact || choices.length === 1) {
+        const choice = exact ?? choices[0];
+        const ok = await fetchForCoords(choice.latitude, choice.longitude, choice.label);
+        setIsFetchingAqi(false);
+        if (!ok) {
+          setAqiError(`Could not fetch live air quality for "${choice.label}".`);
+        }
+        return;
+      }
+      setIsFetchingAqi(false);
+      setCityChoices(choices);
     },
-    [upsertAqi]
+    [fetchForCoords]
   );
 
   const handleUseLiveLocation = useCallback(async () => {
     setAqiError(null);
+    setCityChoices([]);
     setIsFetchingAqi(true);
     try {
       const coords = await getCurrentCoordinates();
-      const live = await fetchLiveAirQualityByCoords(coords.lat, coords.lon);
-      if (!live) {
+      const ok = await fetchForCoords(coords.lat, coords.lon);
+      if (!ok) {
         setAqiError('Location found, but could not fetch live air quality right now.');
-      } else {
-        upsertAqi(live);
       }
     } catch {
       setAqiError('Location permission denied. Allow GPS in your browser or enter your city in Trends & AQI.');
     } finally {
       setIsFetchingAqi(false);
     }
-  }, [upsertAqi]);
+  }, [fetchForCoords]);
 
   const handleClearData = useCallback(() => {
     setState((prev) => clearAllLocalData(prev.profile));
+  }, []);
+
+  const handleImportBackup = useCallback((imported: RespiraState) => {
+    setState(imported);
   }, []);
 
   const handleSaveProfile = useCallback((profile: PatientProfile) => {
@@ -160,37 +253,66 @@ export default function App() {
 
       <main className="lg:pl-64 pb-24 lg:pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {saveFailed && (
+            <div
+              className="mb-4 flex items-start justify-between gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40"
+              role="alert"
+            >
+              <p className="text-xs text-rose-200 leading-relaxed">
+                <strong>Could not save your data on this device.</strong> Storage may be
+                full or this browser is in private mode. New readings may be lost when
+                you close the app — export a backup from the Summary tab to keep them.
+              </p>
+              <button
+                onClick={() => setSaveFailed(false)}
+                className="shrink-0 text-xs font-semibold text-rose-200 hover:text-white cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {activeTab === 'summary' && (
             <SummaryView
               events={state.events}
               checkIns={state.checkIns}
               airQuality={state.airQuality}
               vitals={state.vitals}
+              sessions={state.sessions}
               profile={state.profile}
               isFetchingAqi={isFetchingAqi}
               aqiError={aqiError}
+              cityChoices={cityChoices}
+              onSelectCity={handleSelectCity}
+              onDismissCityChoices={() => setCityChoices([])}
               onRefreshAqi={handleRefreshAqi}
               onUseLiveLocation={handleUseLiveLocation}
               onNavigate={setActiveTab}
               onClearData={handleClearData}
               onDeleteBout={handleDeleteBout}
+              onImportBackup={handleImportBackup}
             />
           )}
 
           {activeTab === 'tracker' && (
-            <LiveTrackerView
-              onRecordEvent={handleRecordEvent}
-              onDeleteEvent={handleDeleteEvent}
-              onListeningChange={setIsTrackingLive}
-            />
+            <Suspense fallback={<ViewLoading />}>
+              <LiveTrackerView
+                onRecordEvent={handleRecordEvent}
+                onDeleteEvent={handleDeleteEvent}
+                onSessionEnd={handleSessionEnd}
+                onListeningChange={setIsTrackingLive}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'vitals' && (
-            <ScgScanView
-              vitals={state.vitals}
-              onSaveReading={handleSaveVitals}
-              onDeleteReading={handleDeleteVitals}
-            />
+            <Suspense fallback={<ViewLoading />}>
+              <ScgScanView
+                vitals={state.vitals}
+                onSaveReading={handleSaveVitals}
+                onDeleteReading={handleDeleteVitals}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'checkin' && (
@@ -202,16 +324,22 @@ export default function App() {
           )}
 
           {activeTab === 'trends' && (
-            <TrendsView
-              events={state.events}
-              airQuality={state.airQuality}
-              profile={state.profile}
-              isFetchingAqi={isFetchingAqi}
-              aqiError={aqiError}
-              onRefreshAqi={handleRefreshAqi}
-              onUseLiveLocation={handleUseLiveLocation}
-              onCityChange={handleCityChange}
-            />
+            <Suspense fallback={<ViewLoading />}>
+              <TrendsView
+                events={state.events}
+                airQuality={state.airQuality}
+                sessions={state.sessions}
+                profile={state.profile}
+                isFetchingAqi={isFetchingAqi}
+                aqiError={aqiError}
+                cityChoices={cityChoices}
+                onSelectCity={handleSelectCity}
+                onDismissCityChoices={() => setCityChoices([])}
+                onRefreshAqi={handleRefreshAqi}
+                onUseLiveLocation={handleUseLiveLocation}
+                onCityChange={handleCityChange}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'profile' && (
@@ -219,13 +347,16 @@ export default function App() {
           )}
 
           {activeTab === 'report' && (
-            <ReportView
-              events={state.events}
-              checkIns={state.checkIns}
-              airQuality={state.airQuality}
-              vitals={state.vitals}
-              profile={state.profile}
-            />
+            <Suspense fallback={<ViewLoading />}>
+              <ReportView
+                events={state.events}
+                checkIns={state.checkIns}
+                airQuality={state.airQuality}
+                vitals={state.vitals}
+                sessions={state.sessions}
+                profile={state.profile}
+              />
+            </Suspense>
           )}
         </div>
       </main>

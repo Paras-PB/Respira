@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -12,19 +12,27 @@ import {
 } from 'recharts';
 import { CloudFog, LocateFixed, RefreshCw, Sparkles } from 'lucide-react';
 import {
-  computePearsonCorrelation,
+  formatTrackedDuration,
   getDailySeries,
   getHourlySeriesToday,
+  getTrackingStats,
+  pm25BoutCorrelation,
 } from '../lib/analytics';
-import type { CoughEvent, DailyAirQuality, PatientProfile } from '../types';
+import type { CoughEvent, DailyAirQuality, PatientProfile, TrackingSession } from '../types';
+import type { CityChoice } from '../lib/aqi';
+import { CityChoiceList } from './CityChoiceList';
 import { formatSleepWindow } from '../lib/seedData';
 
 interface TrendsViewProps {
   events: CoughEvent[];
   airQuality: DailyAirQuality[];
+  sessions: TrackingSession[];
   profile: PatientProfile;
   isFetchingAqi: boolean;
   aqiError: string | null;
+  cityChoices: CityChoice[];
+  onSelectCity: (choice: CityChoice) => void;
+  onDismissCityChoices: () => void;
   onRefreshAqi: (city: string) => void;
   onUseLiveLocation: () => void;
   onCityChange: (city: string) => void;
@@ -33,9 +41,13 @@ interface TrendsViewProps {
 export function TrendsView({
   events,
   airQuality,
+  sessions,
   profile,
   isFetchingAqi,
   aqiError,
+  cityChoices,
+  onSelectCity,
+  onDismissCityChoices,
   onRefreshAqi,
   onUseLiveLocation,
   onCityChange,
@@ -45,21 +57,20 @@ export function TrendsView({
   useEffect(() => {
     if (profile.city) setCityInput(profile.city);
   }, [profile.city]);
-  const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
+  // Memoized: chart series scan every event and must not rebuild per render.
+  const hourly = useMemo(() => getHourlySeriesToday(events), [events]);
+  const weekly = useMemo(() => {
+    const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
+    return getDailySeries(events, aqiMap, 7, profile);
+  }, [events, airQuality, profile]);
+  const monthly = useMemo(() => {
+    const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
+    return getDailySeries(events, aqiMap, 30, profile);
+  }, [events, airQuality, profile]);
+  const tracking = useMemo(() => getTrackingStats(events, sessions), [events, sessions]);
 
-  const hourly = getHourlySeriesToday(events);
-  const weekly = getDailySeries(events, aqiMap, 7, profile);
-  const monthly = getDailySeries(events, aqiMap, 30, profile);
-
-  const paired = monthly.filter((d) => d.pm25 !== null);
-  // Below 10 paired days a correlation is noise dressed as a finding. Do not show it.
-  const correlation =
-    paired.length >= 10
-      ? computePearsonCorrelation(
-          paired.map((d) => d.pm25 as number),
-          paired.map((d) => d.bouts)
-        )
-      : null;
+  const { correlation, pairedDays } = pm25BoutCorrelation(monthly);
+  const paired = { length: pairedDays };
 
   const corrLabel =
     correlation === null
@@ -130,6 +141,29 @@ export function TrendsView({
         </div>
       )}
 
+      <CityChoiceList choices={cityChoices} onSelect={onSelectCity} onDismiss={onDismissCityChoices} />
+
+      {/* Tracking coverage */}
+      <div className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+        <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
+          Tracking Coverage
+        </span>
+        {tracking.totalDurationSec > 0 ? (
+          <p className="text-sm text-slate-300">
+            <strong className="text-white">{formatTrackedDuration(tracking.totalDurationSec)}</strong>{' '}
+            tracked across {tracking.sessionCount}{' '}
+            {tracking.sessionCount === 1 ? 'session' : 'sessions'} ·{' '}
+            {tracking.coughsDuringTracking} coughs while tracking ·{' '}
+            <strong className="text-cyan-300">{tracking.coughsPerTrackedHour} coughs per tracked hour</strong>
+          </p>
+        ) : (
+          <p className="text-sm text-slate-400">
+            No tracking time recorded yet — daily cough counts are not rates until
+            live tracking sessions are recorded.
+          </p>
+        )}
+      </div>
+
       {/* Insight Banner */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 border border-cyan-500/25 flex items-start gap-3">
         <Sparkles className="h-5 w-5 text-cyan-300 shrink-0 mt-0.5" />
@@ -153,7 +187,7 @@ export function TrendsView({
             </h3>
           </div>
           <span className="text-[11px] text-slate-400">
-            Bars = Cough Bouts · Line = PM2.5
+            Bars = Cough Bouts · Line = PM2.5 daily average (gaps = no data)
           </span>
         </div>
         <div className="h-72 w-full">
