@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo } from 'react';
 import { Download, Printer, Wind } from 'lucide-react';
 import {
@@ -97,20 +98,20 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <button
+          <Button variant="outline"
             onClick={exportCsv}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-medium hover:bg-slate-700 transition cursor-pointer"
           >
             <Download className="h-4 w-4" />
             Export CSV
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             onClick={() => window.print()}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition cursor-pointer"
           >
             <Printer className="h-4 w-4" />
             Print / Save PDF
-          </button>
+          </Button>
         </div>
       </div>
 

@@ -1,6 +1,10 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Pill } from 'lucide-react';
 import type { CheckInEntry, TriggerTag } from '../types';
+import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 
 interface CheckInViewProps {
   checkIns: CheckInEntry[];
@@ -92,10 +96,8 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <form
-          onSubmit={handleSubmit}
-          className="xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-6"
-        >
+        <Card className="xl:col-span-2 p-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <ScoreSelector
             title="1. In the past week, how often did you experience coughing bouts?"
             value={frequencyScore}
@@ -127,9 +129,10 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
               {TRIGGERS.map((t) => {
                 const selected = triggers.includes(t);
                 return (
-                  <button
+                  <Button
                     key={t}
                     type="button"
+                    variant="outline"
                     aria-pressed={selected}
                     onClick={() => toggleTrigger(t)}
                     className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition cursor-pointer ${
@@ -139,31 +142,30 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                     }`}
                   >
                     {t}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </div>
 
           {/* Medication */}
-          <label className="flex items-center justify-between p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 cursor-pointer">
-            <span className="flex items-center gap-2.5 text-sm text-slate-200">
+          <div className="flex min-h-10 items-center justify-between gap-3 p-4 rounded-xl bg-slate-800/50 border border-slate-700/60">
+            <Label htmlFor="checkin-medication" className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
               <Pill className="h-4 w-4 text-cyan-400" />
               Took prescribed cough / inhaler medication this week
-            </span>
-            <input
-              type="checkbox"
+            </Label>
+            <Switch
+              id="checkin-medication"
               checked={tookMedication}
-              onChange={(e) => setTookMedication(e.target.checked)}
-              className="h-4 w-4 accent-cyan-400 rounded"
+              onCheckedChange={setTookMedication}
             />
-          </label>
+          </div>
 
           {/* Notes */}
           <div>
-            <label htmlFor="checkin-notes" className="block text-sm font-medium text-white mb-2">
+            <Label htmlFor="checkin-notes" className="block text-sm font-medium text-white mb-2">
               Notes for your doctor (optional)
-            </label>
+            </Label>
             <textarea
               id="checkin-notes"
               rows={3}
@@ -174,18 +176,15 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={!allAnswered}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
+          <Button type="submit" size="lg" disabled={!allAnswered} className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 disabled:opacity-40">
             <ClipboardCheck className="h-4 w-4" />
             {allAnswered ? 'Save Check-In' : 'Answer all 4 questions to save'}
-          </button>
+          </Button>
         </form>
+        </Card>
 
         {/* History */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
+        <Card className="p-5 space-y-3 h-fit">
           <h3 className="text-sm font-semibold text-white">Recent Check-In History</h3>
           {sortedHistory.length === 0 ? (
             <p className="text-sm text-slate-500 py-4 text-center">No check-ins yet.</p>
@@ -213,14 +212,14 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                     >
                       {ci.tookMedication ? 'Meds Logged' : 'No Meds'}
                     </span>
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => onDeleteCheckIn(ci.id)}
                       title="Delete this check-in"
                       className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 text-sm text-slate-300">
@@ -245,7 +244,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
               </div>
             ))
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
@@ -272,7 +271,7 @@ function ScoreSelector({
             ? SCORE_LABELS[5 - item.value].label
             : item.label;
           return (
-            <button
+            <Button variant="outline"
               key={item.value}
               type="button"
               aria-pressed={active}
@@ -286,7 +285,7 @@ function ScoreSelector({
             >
               <span className="block text-sm font-bold">{item.value}</span>
               <span className="block text-xs mt-0.5 leading-tight">{label}</span>
-            </button>
+            </Button>
           );
         })}
       </div>

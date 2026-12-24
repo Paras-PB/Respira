@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckInView } from './components/CheckInView';
 import { Sidebar } from './components/Sidebar';
@@ -390,12 +391,12 @@ export default function App() {
                 full or this browser is in private mode. New readings may be lost when
                 you close the app — export a backup from the Summary tab to keep them.
               </p>
-              <button
+              <Button variant="outline"
                 onClick={() => setSaveFailed(false)}
                 className="shrink-0 px-3 text-sm font-semibold text-rose-200 hover:text-white cursor-pointer"
               >
                 Dismiss
-              </button>
+              </Button>
             </div>
           )}
 

@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import type { NavTab } from '../types';
 import type { Theme } from '../lib/preferences';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -45,42 +51,48 @@ function PreferenceToggles({
 }: Pick<SidebarProps, 'theme' | 'onToggleTheme' | 'advanced' | 'onToggleAdvanced'> & {
   compact?: boolean;
 }) {
-  const base = compact
-    ? 'neu-raised-sm inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer'
-    : 'neu-raised-sm w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium border cursor-pointer';
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={onToggleTheme}
         aria-pressed={theme === 'light'}
         aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
         title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-        className={`${base} border-slate-700 text-slate-300 hover:bg-slate-800/60`}
+        className={
+          compact
+            ? 'gap-1.5 px-2.5 rounded-full text-xs font-semibold border-slate-700 text-slate-300 hover:bg-slate-800/60'
+            : 'w-full justify-start px-3.5 rounded-xl text-sm font-medium border-slate-700 text-slate-300 hover:bg-slate-800/60'
+        }
       >
-        <span className="inline-flex items-center gap-2">
-          {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-          {compact ? (theme === 'light' ? 'Dark' : 'Light') : theme === 'light' ? 'Dark mode' : 'Light mode'}
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={onToggleAdvanced}
-        aria-pressed={advanced}
-        aria-label="Show advanced technical details"
+        {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        {compact ? (theme === 'light' ? 'Dark' : 'Light') : theme === 'light' ? 'Dark mode' : 'Light mode'}
+      </Button>
+      <div
         title="Show technical details like SNR, FFT and raw model output"
-        className={`${base} ${
-          advanced
-            ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-200'
-            : 'border-slate-700 text-slate-300 hover:bg-slate-800/60'
-        }`}
+        className={
+          compact
+            ? 'inline-flex min-h-10 items-center gap-2 px-2.5 rounded-full border border-slate-700 text-xs font-semibold text-slate-300'
+            : 'flex min-h-10 w-full items-center justify-between px-3.5 rounded-xl border border-slate-700 text-sm font-medium text-slate-300'
+        }
       >
-        <span className="inline-flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4" />
+        <Label
+          htmlFor={compact ? 'advanced-details-compact' : 'advanced-details'}
+          className="inline-flex cursor-pointer items-center gap-2 text-inherit"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           {compact ? 'Advanced' : 'Advanced details'}
-        </span>
-        {!compact && <span className="text-xs">{advanced ? 'On' : 'Off'}</span>}
-      </button>
+          {!compact && <span className="text-xs">{advanced ? 'On' : 'Off'}</span>}
+        </Label>
+        <Switch
+          id={compact ? 'advanced-details-compact' : 'advanced-details'}
+          checked={advanced}
+          onCheckedChange={onToggleAdvanced}
+          aria-label="Show advanced technical details"
+        />
+      </div>
     </>
   );
 }
@@ -104,15 +116,16 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
-              <button
+              <Button
                 key={id}
                 type="button"
+                variant="ghost"
                 onClick={() => onSelect(id)}
                 aria-current={active ? 'page' : undefined}
                 aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                className={`w-full justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                   active
-                    ? 'neu-inset-sm bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
                 }`}
               >
@@ -121,19 +134,20 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
                   {label}
                 </span>
                 {id === 'summary' && alertCount > 0 && (
-                  <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  <Badge variant="outline" className="px-2 py-0.5 bg-rose-500/20 text-rose-300 border-rose-500/30">
                     {alertCount}
-                  </span>
+                  </Badge>
                 )}
                 {id === 'tracker' && isTrackingLive && (
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
                 )}
-              </button>
+              </Button>
             );
           })}
         </nav>
 
-        <div className="px-3 pb-2 space-y-1.5">
+        <Separator className="mx-3 w-auto bg-slate-800/80" />
+        <div className="px-3 pt-3 pb-2 space-y-1.5">
           <PreferenceToggles
             theme={theme}
             onToggleTheme={onToggleTheme}
@@ -142,7 +156,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
           />
         </div>
 
-        <div className="neu-raised-sm p-4 m-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
+        <Card className="p-4 m-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
           <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
             <ShieldCheck className="h-4 w-4" />
             On-Device Privacy
@@ -150,7 +164,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
           <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
             Audio is analyzed on this device and discarded. Location is used only when you tap GPS, and is sent to Open-Meteo and BigDataCloud for air quality.
           </p>
-        </div>
+        </Card>
       </aside>
 
       {/* Mobile Top Bar */}
@@ -177,14 +191,15 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
         {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
           const active = activeTab === id;
           return (
-            <button
+            <Button
               key={id}
               type="button"
+              variant="ghost"
               onClick={() => onSelect(id)}
               aria-current={active ? 'page' : undefined}
               aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                active ? 'neu-inset-sm bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 border border-transparent'
+              className={`relative h-auto flex-col items-center justify-center gap-0.5 py-1.5 px-0 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 border border-transparent'
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
@@ -195,7 +210,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
               {id === 'summary' && alertCount > 0 && (
                 <span aria-hidden="true" className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-rose-400" />
               )}
-            </button>
+            </Button>
           );
         })}
       </nav>

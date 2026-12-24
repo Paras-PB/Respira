@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -21,6 +22,11 @@ import {
 } from '../lib/preferences';
 import { ExperimentalTag } from './ExperimentalTag';
 import type { VitalsReading } from '../types';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { Switch } from '@/components/ui/switch';
 
 interface ScgScanViewProps {
   vitals: VitalsReading[];
@@ -537,41 +543,37 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
-          <button
-            type="button"
-            aria-pressed={voiceOn}
-            onClick={() => setVoiceOn((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-semibold cursor-pointer transition ${
+          <div className={`inline-flex min-h-10 items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-semibold transition ${
               voiceOn
-                ? 'bg-cyan-500/15 border-cyan-500/35 text-cyan-200 hover:bg-cyan-500/25'
-                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-            }`}
-          >
+                ? 'bg-cyan-500/15 border-cyan-500/35 text-cyan-200'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+            }`}>
+            <Switch id="voice-guide" checked={voiceOn} onCheckedChange={setVoiceOn} />
+            <Label htmlFor="voice-guide" className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold">
             {voiceOn ? <Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> : <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />}
             {voiceOn ? 'Voice Guide On' : 'Voice Guide Off'}
-          </button>
-          <button
-            type="button"
-            aria-pressed={beatSoundOn}
-            onClick={() => setBeatSoundOn((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-semibold cursor-pointer transition ${
+            </Label>
+          </div>
+          <div className={`inline-flex min-h-10 items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-semibold transition ${
               beatSoundOn
-                ? 'bg-rose-500/15 border-rose-500/35 text-rose-200 hover:bg-rose-500/25'
-                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-            }`}
-          >
+                ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+            }`}>
+            <Switch id="beat-beep" checked={beatSoundOn} onCheckedChange={setBeatSoundOn} />
+            <Label htmlFor="beat-beep" className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold">
             {beatSoundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
             {beatSoundOn ? 'Beat Beep On' : 'Beat Beep Off'}
-          </button>
+            </Label>
+          </div>
           {advanced && estimate.usedGyroscope && (phase === 'scanning' || phase === 'complete') && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-200 text-xs font-semibold">
+            <Badge variant="outline" className="gap-1.5 px-3 py-1.5 bg-cyan-500/15 border-cyan-500/35 text-cyan-200">
               SCG + GCG Fusion
-            </span>
+            </Badge>
           )}
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-medium">
+          <Badge variant="outline" className="gap-1.5 px-3 py-1.5 bg-emerald-500/10 border-emerald-500/25 text-emerald-300 font-medium">
             <ShieldCheck className="h-3.5 w-3.5" />
             100% On-Device
-          </span>
+          </Badge>
         </div>
       </div>
 
@@ -590,7 +592,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Main SCG + GCG Panel */}
-        <div className="xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <Card className="xl:col-span-2 p-6 space-y-5">
           {/* Placement Guide + Duration Selector */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
             <div className="flex items-start gap-3">
@@ -606,7 +608,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
             </div>
             {phase === 'idle' && (
               <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-700 shrink-0 self-start">
-                <button
+                <Button variant="outline"
                   type="button"
                   aria-pressed={targetSec === 30}
                   onClick={() => setTargetSec(30)}
@@ -615,8 +617,8 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   }`}
                 >
                   30s Quick
-                </button>
-                <button
+                </Button>
+                <Button variant="outline"
                   type="button"
                   aria-pressed={targetSec === 60}
                   onClick={() => setTargetSec(60)}
@@ -625,7 +627,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   }`}
                 >
                   60s Full
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -658,12 +660,12 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 {Math.min(targetSec, Math.round(estimate.elapsedSec))}s / {targetSec}s
               </span>
             </div>
-            <div className="h-2 neu-progress rounded-full bg-slate-800">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-400 transition-all duration-200"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+            <Progress
+              value={progressPct}
+              aria-label="Scan progress"
+              className="h-2"
+              indicatorClassName="bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-400 transition-all duration-200"
+            />
 
             {advanced && (phase === 'scanning' || phase === 'complete') && (
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono">
@@ -868,7 +870,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
+            <Button variant="outline"
               onClick={phase === 'idle' || phase === 'complete' ? handleStart : () => stopScan(false)}
               className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer shadow-lg ${
                 phase === 'scanning' || phase === 'countdown'
@@ -886,9 +888,9 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 : phase === 'complete'
                 ? 'Scan Again'
                 : `Start ${targetSec}s Scan`}
-            </button>
+            </Button>
 
-            <button
+            <Button variant="outline"
               onClick={handleSave}
               disabled={!canSave}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-sm font-semibold hover:bg-emerald-500/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -897,22 +899,22 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
               {phase === 'scanning'
                 ? `Save Reading now (${Math.round(estimate.elapsedSec)}s of ${targetSec}s)`
                 : 'Save Reading'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
 
         {/* Saved SCG History + CSV Export */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
+        <Card className="p-5 space-y-3 h-fit">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-white">{advanced ? 'Saved SCG History' : 'Saved Scans'}</h3>
             {vitals.length > 0 && (
-              <button
+              <Button variant="outline"
                 onClick={exportCsv}
                 className="inline-flex items-center gap-1 text-sm font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 CSV
-              </button>
+              </Button>
             )}
           </div>
           {sortedHistory.length === 0 ? (
@@ -943,14 +945,14 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                         SQI {v.signalQualityPct}%
                       </span>
                     )}
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => onDeleteReading(v.id)}
                       title="Delete this reading"
                       className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
@@ -978,7 +980,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
               </div>
             ))
           )}
-        </div>
+        </Card>
       </div>
 
       <p className="text-sm text-slate-500 leading-relaxed">

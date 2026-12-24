@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -18,7 +19,11 @@ import type {
   SoundLabel,
   TrackingSession,
 } from '../types';
-import { NeuSlider } from './neu';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
+import { Card } from '@/components/ui/card';
 
 interface LiveTrackerViewProps {
   onRecordEvent: (event: CoughEvent) => void;
@@ -402,11 +407,11 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Main Waveform & ML Panel */}
-        <div
-          className={`xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border transition-colors duration-200 space-y-5 ${
-            flashHit ? 'border-rose-500 shadow-lg shadow-rose-500/20' : 'border-slate-800'
-          }`}
-        >
+        <Card
+     className={`xl:col-span-2 p-6 border transition-colors duration-200 space-y-5 ${
+      flashHit ? 'border-rose-500 shadow-lg shadow-rose-500/20' : 'border-slate-800'
+     }`}
+    >
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${activeMeta.badge}`}>
@@ -448,21 +453,19 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
           <div className="flex items-center gap-3 text-xs">
             <Volume2 className="h-4 w-4 text-cyan-400 shrink-0" />
             <span className="text-slate-400 w-16 shrink-0">Mic Level</span>
-            <div className="flex-1 h-2 neu-progress rounded-full bg-slate-800">
-              <div
-                className={`h-full rounded-full transition-all duration-75 ${
-                  levelPct > 75 ? 'bg-rose-400' : levelPct > 35 ? 'bg-emerald-400' : 'bg-cyan-400'
-                }`}
-                style={{ width: `${levelPct}%` }}
-              />
-            </div>
+            <Progress
+              value={levelPct}
+              aria-label="Microphone level"
+              className="flex-1 h-2"
+              indicatorClassName={`transition-all duration-75 ${levelPct > 75 ? 'bg-rose-400' : levelPct > 35 ? 'bg-emerald-400' : 'bg-cyan-400'}`}
+            />
             <span className="font-mono text-slate-400 w-10 text-right">{levelPct}%</span>
           </div>
 
           {/* Controls */}
           <div className="flex flex-col gap-4 pt-1">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <button
+              <Button variant="outline"
                 onClick={toggleMic}
                 className={`w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl font-semibold text-sm transition cursor-pointer shadow-lg ${
                   isListening
@@ -482,7 +485,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   : isListening
                   ? 'Stop Listening'
                   : 'Start Microphone'}
-              </button>
+              </Button>
               <span className="text-sm text-slate-500">
                 Tip: If coughing barely moves the meter above, raise <strong>Mic Boost</strong>.
               </span>
@@ -496,16 +499,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   </span>
                   <span className="text-cyan-300 font-mono">{Math.round(threshold * 100)}%</span>
                 </span>
-                <NeuSlider
-                  
-                  aria-label="Sensitivity threshold"
-                  min={0.1}
-                  max={0.8}
-                  step={0.05}
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="w-full"
-                />
+                <Slider aria-label="Sensitivity threshold" min={0.1} max={0.8} step={0.05} value={[threshold]} onValueChange={([v]) => setThreshold(v)} className="w-full" />
               </label>
 
               <label className="text-sm text-slate-400">
@@ -513,16 +507,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   <span>Mic Boost</span>
                   <span className="text-cyan-300 font-mono">{micGain.toFixed(1)}×</span>
                 </span>
-                <NeuSlider
-                  
-                  aria-label="Microphone boost"
-                  min={1}
-                  max={4}
-                  step={0.5}
-                  value={micGain}
-                  onChange={(e) => setMicGain(Number(e.target.value))}
-                  className="w-full"
-                />
+                <Slider aria-label="Microphone boost" min={1} max={4} step={0.5} value={[micGain]} onValueChange={([v]) => setMicGain(v)} className="w-full" />
               </label>
 
               <label className="text-sm text-slate-400">
@@ -530,48 +515,39 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   <span>Cooldown</span>
                   <span className="text-cyan-300 font-mono">{(cooldownMs / 1000).toFixed(1)}s</span>
                 </span>
-                <NeuSlider
-                  
-                  aria-label="Cooldown between coughs"
-                  min={500}
-                  max={3000}
-                  step={250}
-                  value={cooldownMs}
-                  onChange={(e) => setCooldownMs(Number(e.target.value))}
-                  className="w-full"
-                />
+                <Slider aria-label="Cooldown between coughs" min={500} max={3000} step={250} value={[cooldownMs]} onValueChange={([v]) => setCooldownMs(v)} className="w-full" />
               </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button variant="outline"
                 type="button"
                 onClick={() => registerCough(1, 'heuristic', false, true)}
                 className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
               >
                 Add cough manually
-              </button>
-              <button
+              </Button>
+              <Button variant="outline"
                 type="button"
                 onClick={undoLastCough}
                 disabled={!undoEventId}
                 className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Undo last cough
-              </button>
-              <button
-                type="button"
-                aria-pressed={burstAssist}
-                onClick={() => setBurstAssist((v) => !v)}
+              </Button>
+              <div
                 title="When on, a sharp burst plus a moderate ML score can log a cough below your sensitivity threshold."
-                className={`px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer ${
+                className={`inline-flex min-h-10 items-center gap-2.5 px-4 py-2 rounded-xl border text-sm font-semibold ${
                   burstAssist
                     ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                    : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
+                    : 'bg-slate-800 border-slate-600 text-slate-300'
                 }`}
               >
-                Burst assist {burstAssist ? 'on' : 'off'} (may log below threshold)
-              </button>
+                <Switch id="burst-assist" checked={burstAssist} onCheckedChange={setBurstAssist} />
+                <Label htmlFor="burst-assist" className="cursor-pointer text-sm font-semibold">
+                  Burst assist {burstAssist ? 'on' : 'off'} (may log below threshold)
+                </Label>
+              </div>
             </div>
           </div>
 
@@ -585,7 +561,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               return (
                 <div key={key} className="grid grid-cols-12 items-center gap-3 text-sm">
                   <span className="col-span-4 sm:col-span-3 text-slate-300">{LABEL_META[key].text}</span>
-                  <div className="col-span-6 sm:col-span-7 h-2.5 neu-progress rounded-full bg-slate-800 relative">
+                  <div className="col-span-6 sm:col-span-7 h-2.5 overflow-hidden rounded-full bg-secondary relative">
                     <div
                       className={`h-full rounded-full transition-all duration-150 ${LABEL_META[key].bar}`}
                       style={{ width: `${pct}%` }}
@@ -629,10 +605,10 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Live Detection Feed */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
+        <Card className="p-5 flex flex-col">
           <h3 className="text-sm font-semibold text-white mb-3">Live Detection Log</h3>
           <div className="space-y-2 max-h-[30rem] overflow-y-auto pr-1 flex-1">
             {liveLog.length === 0 ? (
@@ -657,7 +633,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               ))
             )}
           </div>
-        </div>
+        </Card>
       </div>
 
       <p className="text-sm text-slate-500 leading-relaxed">
