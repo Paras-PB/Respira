@@ -16,11 +16,13 @@ import type {
   CoughEvent,
   LiveClassification,
   SoundLabel,
+  TrackingSession,
 } from '../types';
 
 interface LiveTrackerViewProps {
   onRecordEvent: (event: CoughEvent) => void;
   onDeleteEvent: (eventId: string) => void;
+  onSessionEnd: (session: TrackingSession) => void;
   onListeningChange?: (listening: boolean) => void;
 }
 
@@ -57,11 +59,33 @@ const LABEL_META: Record<SoundLabel, { text: string; bar: string; badge: string 
   },
 };
 
-export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onListeningChange }: LiveTrackerViewProps) {
+export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, onListeningChange }: LiveTrackerViewProps) {
   const engineRef = useRef<RespiraAudioEngine | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastCoughTriggerRef = useRef<number>(0);
   const lastSecondaryLogRef = useRef<number>(0);
+  // When the mic actually turned on (null while off/loading). Tracking
+  // time is only recorded for real listening, never for model loading.
+  const sessionStartedAtRef = useRef<number | null>(null);
+  const onSessionEndRef = useRef(onSessionEnd);
+  onSessionEndRef.current = onSessionEnd;
+  const lastUiUpdateRef = useRef<number>(0);
+
+  /** Record the finished session (if any) exactly once. */
+  const finishSession = () => {
+    const startedAt = sessionStartedAtRef.current;
+    sessionStartedAtRef.current = null;
+    if (startedAt === null) return;
+    const endedAt = Date.now();
+    // Ignore sub-second accidental taps; they carry no useful denominator.
+    if (endedAt - startedAt < 1000) return;
+    onSessionEndRef.current({
+      id: `session-${startedAt}-${Math.random().toString(36).slice(2, 6)}`,
+      startedAt,
+      endedAt,
+      durationSec: Math.round((endedAt - startedAt) / 1000),
+    });
+  };
 
   const [isListening, setIsListening] = useState(false);
   const [engineStatus, setEngineStatus] = useState<AudioEngineStatus>('idle');
@@ -127,9 +151,13 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onListeningChang
 
   useEffect(() => {
     return () => {
+      // Leaving the tab mid-session still saves the tracked time.
+      finishSession();
       engineRef.current?.stop();
       onListeningChange?.(false);
     };
+    // finishSession reads only refs, so it is stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onListeningChange]);
 
   const drawWaveform = (samples: Float32Array, isCough: boolean) => {
@@ -233,6 +261,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onListeningChang
     setStatusNote(null);
 
     if (isListening || engineStatus === 'loading') {
+      finishSession();
       engineRef.current?.stop();
       setIsListening(false);
       setEngineStatus('idle');
@@ -246,7 +275,15 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onListeningChang
       setElapsedSec(0);
       const started = await engine.start(
         (waveform, cls) => {
-          setClassification(cls);
+          // Detection runs on every audio frame; React state (bars,
+          // meter, labels) updates at ~10fps so the UI does not
+          // re-render 60 times a second. The canvas waveform below
+          // still draws every frame and stays smooth.
+          const frameNow = Date.now();
+          if (frameNow - lastUiUpdateRef.current >= 100) {
+            lastUiUpdateRef.current = frameNow;
+            setClassification(cls);
+          }
           const coughScore = cls.probabilities.cough;
           const isCoughHit =
             coughScore >= thresholdRef.current ||
@@ -284,7 +321,11 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onListeningChang
       );
       // False means the user cancelled during loading: mic stays off.
       setIsListening(started);
-      if (!started) setEngineStatus('idle');
+      if (started) {
+        sessionStartedAtRef.current = Date.now();
+      } else {
+        setEngineStatus('idle');
+      }
     } catch (err) {
       setError(
         err instanceof Error

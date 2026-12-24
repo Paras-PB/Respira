@@ -56,13 +56,35 @@ export interface CheckInEntry {
 export interface DailyAirQuality {
   /** Local YYYY-MM-DD key */
   dateKey: string;
-  pm25: number;
-  pm10: number;
-  humidity: number;
-  temperatureC: number;
-  usAqi: number;
-  source: 'live' | 'fallback';
+  /**
+   * Measured values, or null when the API did not provide them.
+   * Missing must stay missing — never store 0 for "unknown" (0 reads as clean air).
+   */
+  pm25: number | null;
+  pm10: number | null;
+  humidity: number | null;
+  temperatureC: number | null;
+  usAqi: number | null;
+  /**
+   * 'live' = snapshot fetched today; 'history' = daily average of hourly
+   * history (for today this is a partial-day average, NOT a live reading);
+   * 'fallback' = legacy/unknown origin.
+   */
+  source: 'live' | 'fallback' | 'history';
   cityLabel: string;
+  /** Number of hourly samples behind a daily average, when known. */
+  sampleCount?: number;
+}
+
+/** One live microphone tracking session. Gives cough counts a denominator. */
+export interface TrackingSession {
+  id: string;
+  /** Epoch milliseconds when the mic actually turned on */
+  startedAt: number;
+  /** Epoch milliseconds when tracking stopped */
+  endedAt: number;
+  /** Whole seconds between startedAt and endedAt */
+  durationSec: number;
 }
 
 export interface RawAudioPrediction {

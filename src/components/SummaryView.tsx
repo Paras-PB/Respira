@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -15,19 +15,24 @@ import {
   clusterIntoBouts,
   computeFlareRisk,
   detectRedFlags,
+  formatTrackedDuration,
   getCalendarAverages,
+  getTrackingStats,
   latestAirQuality,
   startOfLocalDay,
   toLocalDateKey,
 } from '../lib/analytics';
 import { formatSleepWindow, hasProfile } from '../lib/seedData';
-import { describeAqi } from '../lib/aqi';
+import { describeAqi, type CityChoice } from '../lib/aqi';
+import { CityChoiceList } from './CityChoiceList';
+import { downloadBackup, parseBackup, type RespiraState } from '../lib/storage';
 import type {
   CheckInEntry,
   CoughEvent,
   DailyAirQuality,
   NavTab,
   PatientProfile,
+  TrackingSession,
   VitalsReading,
 } from '../types';
 
@@ -36,14 +41,19 @@ interface SummaryViewProps {
   checkIns: CheckInEntry[];
   airQuality: DailyAirQuality[];
   vitals: VitalsReading[];
+  sessions: TrackingSession[];
   profile: PatientProfile;
   isFetchingAqi: boolean;
   aqiError: string | null;
+  cityChoices: CityChoice[];
+  onSelectCity: (choice: CityChoice) => void;
+  onDismissCityChoices: () => void;
   onRefreshAqi: (city: string) => void;
   onUseLiveLocation: () => void;
   onNavigate: (tab: NavTab) => void;
   onClearData: () => void;
   onDeleteBout: (startTime: number, endTime: number) => void;
+  onImportBackup: (state: RespiraState) => void;
 }
 
 export function SummaryView({
@@ -51,31 +61,57 @@ export function SummaryView({
   checkIns,
   airQuality,
   vitals,
+  sessions,
   profile,
   isFetchingAqi,
   aqiError,
+  cityChoices,
+  onSelectCity,
+  onDismissCityChoices,
   onRefreshAqi,
   onUseLiveLocation,
   onNavigate,
   onClearData,
   onDeleteBout,
+  onImportBackup,
 }: SummaryViewProps) {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const { todayCount, weekAvgPerDay, monthAvgPerDay } = getCalendarAverages(events);
-  const reports = buildPeriodReports(events, profile);
-  const flareRisk = computeFlareRisk(events, airQuality, checkIns, profile, new Date(), vitals);
-  const alerts = detectRedFlags(events, airQuality, checkIns, profile, new Date(), vitals);
+  const [pendingImport, setPendingImport] = useState<RespiraState | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  const todayStart = startOfLocalDay().getTime();
-  const todayBouts = clusterIntoBouts(
-    events.filter((e) => e.timestamp >= todayStart),
-    profile.sleepStartHour,
-    profile.sleepEndHour
+  // Analytics are memoized: they scan every event and must not rerun on
+  // unrelated re-renders.
+  const { todayCount, weekAvgPerDay, monthAvgPerDay } = useMemo(
+    () => getCalendarAverages(events),
+    [events]
   );
+  const reports = useMemo(() => buildPeriodReports(events, profile), [events, profile]);
+  const flareRisk = useMemo(
+    () => computeFlareRisk(events, airQuality, checkIns, profile, new Date(), vitals),
+    [events, airQuality, checkIns, profile, vitals]
+  );
+  const alerts = useMemo(
+    () => detectRedFlags(events, airQuality, checkIns, profile, new Date(), vitals),
+    [events, airQuality, checkIns, profile, vitals]
+  );
+  const tracking = useMemo(() => getTrackingStats(events, sessions), [events, sessions]);
+  const todayBouts = useMemo(() => {
+    const todayStart = startOfLocalDay().getTime();
+    return clusterIntoBouts(
+      events.filter((e) => e.timestamp >= todayStart),
+      profile.sleepStartHour,
+      profile.sleepEndHour
+    );
+  }, [events, profile.sleepStartHour, profile.sleepEndHour]);
 
   const latestAqi = latestAirQuality(airQuality);
-  const aqiIsLive = !!latestAqi && latestAqi.dateKey === toLocalDateKey(new Date());
-  const aqiMeta = latestAqi ? describeAqi(latestAqi.usAqi) : null;
+  // Only a live snapshot dated today counts as live; a same-day daily
+  // average (source 'history') is a partial average, not a live reading.
+  const aqiIsLive =
+    !!latestAqi && latestAqi.source === 'live' && latestAqi.dateKey === toLocalDateKey(new Date());
+  const aqiMeta =
+    latestAqi && latestAqi.usAqi !== null ? describeAqi(latestAqi.usAqi) : null;
 
   const riskColor =
     flareRisk.level === 'High'
@@ -89,21 +125,19 @@ export function SummaryView({
   const dailyDelta = reports.daily.percentageChange;
 
   const exportBackup = () => {
-    const backup = {
-      exportedAt: new Date().toISOString(),
-      profile,
-      events,
-      checkIns,
-      airQuality,
-      vitals,
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'respira-backup.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    // Full backup: every collection, including tracking sessions.
+    downloadBackup({ events, checkIns, airQuality, vitals, profile, sessions });
+  };
+
+  const handleImportFile = async (file: File) => {
+    setImportError(null);
+    const parsed = parseBackup(await file.text());
+    if (!parsed) {
+      setImportError('That file is not a valid Respira backup. Nothing was changed.');
+      return;
+    }
+    // Show what will replace current data and wait for confirmation.
+    setPendingImport(parsed);
   };
 
   return (
@@ -131,6 +165,31 @@ export function SummaryView({
             Start Live Tracking
           </button>
           <button
+            onClick={exportBackup}
+            title="Download a full JSON backup of all data on this device"
+            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
+          >
+            Export backup
+          </button>
+          <button
+            onClick={() => importInputRef.current?.click()}
+            title="Restore data from a Respira backup file"
+            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
+          >
+            Import backup
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void handleImportFile(file);
+            }}
+          />
+          <button
             onClick={() => setShowClearConfirm(true)}
             title="Clear all locally stored readings"
             className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
@@ -144,7 +203,7 @@ export function SummaryView({
         <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/40 space-y-3" role="alertdialog" aria-label="Confirm delete all data">
           <p className="text-sm font-semibold text-white">Delete all readings? This cannot be undone.</p>
           <p className="text-xs text-slate-300">
-            All cough events, check-ins, air-quality history and vitals scans on this device will be deleted. Your profile is kept.
+            All cough events, tracking sessions, check-ins, air-quality history and vitals scans on this device will be deleted. Your profile is kept.
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -164,6 +223,40 @@ export function SummaryView({
               className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-500 cursor-pointer"
             >
               Yes, delete all
+            </button>
+          </div>
+        </div>
+      )}
+
+      {importError && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+          {importError}
+        </div>
+      )}
+
+      {pendingImport && (
+        <div className="p-5 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 space-y-3" role="alertdialog" aria-label="Confirm import backup">
+          <p className="text-sm font-semibold text-white">Replace current data with this backup?</p>
+          <p className="text-xs text-slate-300">
+            The backup contains {pendingImport.events.length} cough events,{' '}
+            {pendingImport.sessions.length} tracking sessions, {pendingImport.checkIns.length}{' '}
+            check-ins, {pendingImport.vitals.length} vitals scans and{' '}
+            {pendingImport.airQuality.length} days of air quality
+            {pendingImport.profile.name ? `, for profile "${pendingImport.profile.name}"` : ''}.
+            Everything currently on this device will be replaced. This cannot be undone.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setPendingImport(null)}
+              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => { onImportBackup(pendingImport); setPendingImport(null); }}
+              className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 cursor-pointer"
+            >
+              Yes, replace my data
             </button>
           </div>
         </div>
@@ -300,7 +393,7 @@ export function SummaryView({
           </div>
           <div className="mt-3 flex items-baseline gap-2.5">
             <span className={`text-4xl font-bold tabular-nums ${aqiMeta?.colorClass ?? 'text-white'}`}>
-              {latestAqi ? Math.round(latestAqi.usAqi) : '--'}
+              {latestAqi && latestAqi.usAqi !== null ? Math.round(latestAqi.usAqi) : '--'}
             </span>
             <span className="text-xs text-slate-400" title="Standard 0–500 EPA Air Quality Index scale">
               AQI
@@ -314,12 +407,16 @@ export function SummaryView({
           <p className="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
             <CloudFog className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             <span className="truncate">
-              PM2.5: {latestAqi ? `${Math.round(latestAqi.pm25)} µg/m³` : '--'} ·{' '}
+              PM2.5: {latestAqi && latestAqi.pm25 !== null ? `${Math.round(latestAqi.pm25)} µg/m³` : '--'} ·{' '}
               {latestAqi?.cityLabel || profile.city || 'Tap GPS for live location'}
             </span>
           </p>
           {latestAqi && !aqiIsLive && (
-            <p className="mt-1.5 text-[11px] text-amber-300">Last updated: {latestAqi.dateKey}. Tap Refresh or GPS for today.</p>
+            <p className="mt-1.5 text-[11px] text-amber-300">
+              {latestAqi.source === 'history' && latestAqi.dateKey === toLocalDateKey(new Date())
+                ? `Daily average so far today (${latestAqi.dateKey}), not a live reading. Tap Refresh or GPS for live.`
+                : `Last updated: ${latestAqi.dateKey}. Tap Refresh or GPS for today.`}
+            </p>
           )}
           {latestAqi && aqiIsLive && (
             <p className="mt-1.5 text-[11px] text-slate-500">Updated today ({latestAqi.dateKey})</p>
@@ -330,7 +427,33 @@ export function SummaryView({
           {aqiError && (
             <p className="mt-1.5 text-[10px] text-amber-300 leading-snug">{aqiError}</p>
           )}
+          {cityChoices.length > 0 && (
+            <div className="mt-2">
+              <CityChoiceList choices={cityChoices} onSelect={onSelectCity} onDismiss={onDismissCityChoices} />
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* Tracking coverage: the denominator behind cough counts */}
+      <div className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+        <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
+          Tracking Coverage
+        </span>
+        {tracking.totalDurationSec > 0 ? (
+          <p className="text-sm text-slate-300">
+            <strong className="text-white">{formatTrackedDuration(tracking.totalDurationSec)}</strong>{' '}
+            tracked across {tracking.sessionCount}{' '}
+            {tracking.sessionCount === 1 ? 'session' : 'sessions'} ·{' '}
+            {tracking.coughsDuringTracking} coughs while tracking ·{' '}
+            <strong className="text-cyan-300">{tracking.coughsPerTrackedHour} coughs per tracked hour</strong>
+          </p>
+        ) : (
+          <p className="text-sm text-slate-400">
+            No tracking time recorded yet — cough counts have no rate until you run a
+            live tracking session.
+          </p>
+        )}
       </div>
 
       {/* Flare Risk Score + Recent Bouts */}
