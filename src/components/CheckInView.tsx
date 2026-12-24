@@ -94,7 +94,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
-          className="xl:col-span-2 p-6 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-6"
+          className="xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-6"
         >
           <ScoreSelector
             title="1. In the past week, how often did you experience coughing bouts?"
@@ -185,7 +185,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
         </form>
 
         {/* History */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
           <h3 className="text-sm font-semibold text-white">Recent Check-In History</h3>
           {sortedHistory.length === 0 ? (
             <p className="text-sm text-slate-500 py-4 text-center">No check-ins yet.</p>

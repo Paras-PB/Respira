@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { NeuButton, NeuCard } from './neu';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -27,19 +28,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.error) {
       return (
         <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center px-4">
-          <div className="max-w-md w-full p-6 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-4 text-center">
+          <NeuCard className="max-w-md w-full p-6 space-y-4 text-center">
             <h1 className="text-xl font-bold text-white">Something went wrong</h1>
             <p className="text-sm text-slate-400">
               Respira hit an unexpected error. Your saved readings are still on this
               device — reloading the app should bring everything back.
             </p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:brightness-110 cursor-pointer"
-            >
+            <NeuButton variant="primary" onClick={() => window.location.reload()}>
               Reload Respira
-            </button>
-          </div>
+            </NeuButton>
+          </NeuCard>
         </div>
       );
     }

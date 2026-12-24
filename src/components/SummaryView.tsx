@@ -380,7 +380,7 @@ export function SummaryView({
       {/* Top Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Today Coughs */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               Today’s Coughs
@@ -411,7 +411,7 @@ export function SummaryView({
         </div>
 
         {/* 7-Day & 30-Day Averages */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
             7-Day Avg / Day
           </span>
@@ -426,7 +426,7 @@ export function SummaryView({
         </div>
 
         {/* Nighttime Ratio */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               Nocturnal Share
@@ -445,7 +445,7 @@ export function SummaryView({
         </div>
 
         {/* Live AQI Card */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               {aqiIsLive ? 'Live Air Quality' : 'Air Quality'}
@@ -517,7 +517,7 @@ export function SummaryView({
       </div>
 
       {/* Tracking coverage: the denominator behind cough counts */}
-      <div className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+      <div className="p-4 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
         <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
           Tracking Coverage
         </span>
@@ -540,7 +540,7 @@ export function SummaryView({
       {/* Flare Risk Score + Recent Bouts */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Flare Risk */}
-        <div className="lg:col-span-3 p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
+        <div className="lg:col-span-3 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-base font-semibold text-white flex flex-wrap items-center gap-2">
@@ -569,7 +569,7 @@ export function SummaryView({
             </div>
           </div>
 
-          <div className="mt-4 h-3 w-full rounded-full bg-slate-800 overflow-hidden">
+          <div className="mt-4 h-3 w-full neu-progress rounded-full bg-slate-800">
             <div
               className={`h-full rounded-full bg-gradient-to-r ${riskColor
                 .split(' ')
@@ -590,7 +590,7 @@ export function SummaryView({
         </div>
 
         {/* Today's Bouts Timeline */}
-        <div className="lg:col-span-2 p-6 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
+        <div className="lg:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-white">Recent Cough Bouts</h3>
             <button

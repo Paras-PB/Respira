@@ -46,8 +46,8 @@ function PreferenceToggles({
   compact?: boolean;
 }) {
   const base = compact
-    ? 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer'
-    : 'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium border cursor-pointer';
+    ? 'neu-raised-sm inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer'
+    : 'neu-raised-sm w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium border cursor-pointer';
   return (
     <>
       <button
@@ -112,7 +112,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
                 aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                   active
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm'
+                    ? 'neu-inset-sm bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
                 }`}
               >
@@ -142,7 +142,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
           />
         </div>
 
-        <div className="p-4 m-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
+        <div className="neu-raised-sm p-4 m-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
           <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
             <ShieldCheck className="h-4 w-4" />
             On-Device Privacy
@@ -184,7 +184,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
               aria-current={active ? 'page' : undefined}
               aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
               className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                active ? 'text-cyan-300' : 'text-slate-400'
+                active ? 'neu-inset-sm bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 border border-transparent'
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />

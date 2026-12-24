@@ -206,3 +206,100 @@
     max-width: 100% !important;
   }
 }
+
+/*
+ * Neu design layer — adapted from ui-neu (MIT, Daniel Norris,
+ * https://github.com/daniel-norris/neu_ui). ui-neu itself is not
+ * installed: it is unmaintained, has no TS types, and bundles
+ * React 16 / react-scripts / styled-components v5, which would
+ * duplicate React in this React 19 + Tailwind v4 app. Only its
+ * neumorphic component design (soft raised/inset surfaces) is
+ * vendored here as CSS tokens + typed components in
+ * src/components/neu/.
+ *
+ * Accessibility rule: shadows are decoration only. Text, borders
+ * and selected/pressed states keep their existing colours and
+ * borders, so nothing is communicated by shadow alone.
+ */
+:root {
+  --neu-shadow-dark: rgba(0, 0, 0, 0.5);
+  --neu-shadow-light: rgba(148, 163, 184, 0.09);
+  --neu-raised: 6px 6px 14px var(--neu-shadow-dark), -6px -6px 14px var(--neu-shadow-light);
+  --neu-raised-sm: 3px 3px 8px var(--neu-shadow-dark), -3px -3px 8px var(--neu-shadow-light);
+  --neu-inset: inset 4px 4px 10px var(--neu-shadow-dark), inset -4px -4px 10px var(--neu-shadow-light);
+  --neu-inset-sm: inset 2px 2px 6px var(--neu-shadow-dark), inset -2px -2px 6px var(--neu-shadow-light);
+}
+:root[data-theme='light'] {
+  --neu-shadow-dark: rgba(100, 116, 139, 0.35);
+  --neu-shadow-light: rgba(255, 255, 255, 0.9);
+}
+.neu-raised { box-shadow: var(--neu-raised); }
+.neu-raised-sm { box-shadow: var(--neu-raised-sm); }
+.neu-inset { box-shadow: var(--neu-inset); }
+.neu-inset-sm { box-shadow: var(--neu-inset-sm); }
+
+/* Buttons: soft raised at rest, pressed-in on :active. Colour and
+   border cues from existing classes are unchanged. */
+button:not(.inline-link) {
+  transition: box-shadow 150ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+button:not(.inline-link):active:not(:disabled) {
+  box-shadow: var(--neu-inset-sm);
+}
+/* Selected toggles/chips get inset + keep their colour/border cue. */
+button[aria-pressed='true']:not(.inline-link) {
+  box-shadow: var(--neu-inset-sm);
+}
+
+/* Text inputs / selects / textareas: inset well. Range excluded. */
+input:not([type='range']):not([type='file']):not([type='checkbox']),
+select,
+textarea {
+  box-shadow: var(--neu-inset-sm);
+}
+
+/* Range sliders (ui-neu Slider): inset track, raised thumb. */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: var(--color-slate-800);
+  box-shadow: var(--neu-inset-sm);
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--color-slate-700);
+  border: 2px solid var(--color-cyan-400);
+  box-shadow: var(--neu-raised-sm);
+}
+input[type='range']::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--color-slate-700);
+  border: 2px solid var(--color-cyan-400);
+  box-shadow: var(--neu-raised-sm);
+}
+
+/* Progress (ui-neu Progress): inset track. */
+.neu-progress {
+  box-shadow: var(--neu-inset-sm);
+  overflow: hidden;
+}
+.neu-progress > div {
+  transition: width 300ms ease;
+}
+
+/* Print: no neumorphic shadows anywhere on paper. */
+@media print {
+  .neu-raised, .neu-raised-sm, .neu-inset, .neu-inset-sm, .neu-progress,
+  button, input, select, textarea {
+    box-shadow: none !important;
+  }
+}

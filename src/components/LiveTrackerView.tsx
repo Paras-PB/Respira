@@ -18,6 +18,7 @@ import type {
   SoundLabel,
   TrackingSession,
 } from '../types';
+import { NeuSlider } from './neu';
 
 interface LiveTrackerViewProps {
   onRecordEvent: (event: CoughEvent) => void;
@@ -402,7 +403,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Main Waveform & ML Panel */}
         <div
-          className={`xl:col-span-2 p-6 rounded-2xl bg-slate-900/75 border transition-colors duration-200 space-y-5 ${
+          className={`xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border transition-colors duration-200 space-y-5 ${
             flashHit ? 'border-rose-500 shadow-lg shadow-rose-500/20' : 'border-slate-800'
           }`}
         >
@@ -447,7 +448,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
           <div className="flex items-center gap-3 text-xs">
             <Volume2 className="h-4 w-4 text-cyan-400 shrink-0" />
             <span className="text-slate-400 w-16 shrink-0">Mic Level</span>
-            <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="flex-1 h-2 neu-progress rounded-full bg-slate-800">
               <div
                 className={`h-full rounded-full transition-all duration-75 ${
                   levelPct > 75 ? 'bg-rose-400' : levelPct > 35 ? 'bg-emerald-400' : 'bg-cyan-400'
@@ -495,15 +496,15 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   </span>
                   <span className="text-cyan-300 font-mono">{Math.round(threshold * 100)}%</span>
                 </span>
-                <input
-                  type="range"
+                <NeuSlider
+                  
                   aria-label="Sensitivity threshold"
                   min={0.1}
                   max={0.8}
                   step={0.05}
                   value={threshold}
                   onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="w-full accent-cyan-400"
+                  className="w-full"
                 />
               </label>
 
@@ -512,15 +513,15 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   <span>Mic Boost</span>
                   <span className="text-cyan-300 font-mono">{micGain.toFixed(1)}×</span>
                 </span>
-                <input
-                  type="range"
+                <NeuSlider
+                  
                   aria-label="Microphone boost"
                   min={1}
                   max={4}
                   step={0.5}
                   value={micGain}
                   onChange={(e) => setMicGain(Number(e.target.value))}
-                  className="w-full accent-cyan-400"
+                  className="w-full"
                 />
               </label>
 
@@ -529,15 +530,15 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   <span>Cooldown</span>
                   <span className="text-cyan-300 font-mono">{(cooldownMs / 1000).toFixed(1)}s</span>
                 </span>
-                <input
-                  type="range"
+                <NeuSlider
+                  
                   aria-label="Cooldown between coughs"
                   min={500}
                   max={3000}
                   step={250}
                   value={cooldownMs}
                   onChange={(e) => setCooldownMs(Number(e.target.value))}
-                  className="w-full accent-cyan-400"
+                  className="w-full"
                 />
               </label>
             </div>
@@ -584,7 +585,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               return (
                 <div key={key} className="grid grid-cols-12 items-center gap-3 text-sm">
                   <span className="col-span-4 sm:col-span-3 text-slate-300">{LABEL_META[key].text}</span>
-                  <div className="col-span-6 sm:col-span-7 h-2.5 rounded-full bg-slate-800 overflow-hidden relative">
+                  <div className="col-span-6 sm:col-span-7 h-2.5 neu-progress rounded-full bg-slate-800 relative">
                     <div
                       className={`h-full rounded-full transition-all duration-150 ${LABEL_META[key].bar}`}
                       style={{ width: `${pct}%` }}
@@ -631,7 +632,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         </div>
 
         {/* Live Detection Feed */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
           <h3 className="text-sm font-semibold text-white mb-3">Live Detection Log</h3>
           <div className="space-y-2 max-h-[30rem] overflow-y-auto pr-1 flex-1">
             {liveLog.length === 0 ? (
