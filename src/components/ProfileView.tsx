@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { CheckCircle2, UserRound } from 'lucide-react';
 import type { PatientProfile } from '../types';
-import { NeuInput, NeuLabel } from './neu';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 interface ProfileViewProps {
   profile: PatientProfile;
@@ -35,8 +38,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
     window.setTimeout(() => setSaved(false), 3000);
   };
 
-  const inputClass =
-    'neu-inset-sm w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400';
+  const inputClass = 'rounded-xl px-3.5';
   const labelClass = 'block text-sm font-medium text-white mb-2';
 
   return (
@@ -55,13 +57,11 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className="max-w-2xl p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5"
-      >
+      <Card className="max-w-2xl p-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <NeuLabel htmlFor="profile-name" className={labelClass}>Name</NeuLabel>
-          <NeuInput
+          <Label htmlFor="profile-name" className={labelClass}>Name</Label>
+          <Input
             id="profile-name"
             type="text"
             value={name}
@@ -74,8 +74,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <NeuLabel htmlFor="profile-age" className={labelClass}>Age</NeuLabel>
-            <NeuInput
+            <Label htmlFor="profile-age" className={labelClass}>Age</Label>
+            <Input
               id="profile-age"
               type="number"
               min={1}
@@ -87,8 +87,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             />
           </div>
           <div>
-            <NeuLabel htmlFor="profile-city" className={labelClass}>City (for air quality)</NeuLabel>
-            <NeuInput
+            <Label htmlFor="profile-city" className={labelClass}>City (for air quality)</Label>
+            <Input
               id="profile-city"
               type="text"
               value={city}
@@ -101,8 +101,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
         </div>
 
         <div>
-          <NeuLabel htmlFor="profile-condition" className={labelClass}>Condition / focus</NeuLabel>
-          <NeuInput
+          <Label htmlFor="profile-condition" className={labelClass}>Condition / focus</Label>
+          <Input
             id="profile-condition"
             type="text"
             value={condition}
@@ -114,7 +114,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <NeuLabel htmlFor="profile-sleep-start" className={labelClass}>Sleep starts at</NeuLabel>
+            <Label htmlFor="profile-sleep-start" className={labelClass}>Sleep starts at</Label>
             <select
               id="profile-sleep-start"
               value={sleepStartHour}
@@ -127,7 +127,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             </select>
           </div>
           <div>
-            <NeuLabel htmlFor="profile-sleep-end" className={labelClass}>Sleep ends at</NeuLabel>
+            <Label htmlFor="profile-sleep-end" className={labelClass}>Sleep ends at</Label>
             <select
               id="profile-sleep-end"
               value={sleepEndHour}
@@ -141,14 +141,12 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
           </div>
         </div>
 
-        <button
-          type="submit"
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition cursor-pointer"
-        >
+        <Button type="submit" size="lg" className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110">
           <UserRound className="h-4 w-4" />
           Save Profile
-        </button>
+        </Button>
       </form>
+      </Card>
     </div>
   );
 }

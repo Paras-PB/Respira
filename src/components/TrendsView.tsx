@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
@@ -24,6 +25,8 @@ import { CityChoiceList } from './CityChoiceList';
 import { ExperimentalTag } from './ExperimentalTag';
 import type { Theme } from '../lib/preferences';
 import { formatSleepWindow } from '../lib/seedData';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 interface TrendsViewProps {
   events: CoughEvent[];
@@ -128,7 +131,7 @@ export function TrendsView({
         </div>
 
         <form onSubmit={applyCity} className="flex flex-wrap items-center gap-2">
-          <button
+          <Button variant="outline"
             type="button"
             onClick={onUseLiveLocation}
             disabled={isFetchingAqi}
@@ -136,8 +139,8 @@ export function TrendsView({
           >
             <LocateFixed className="h-3.5 w-3.5" />
             Use Live Location
-          </button>
-          <input
+          </Button>
+          <Input
             type="text"
             aria-label="City name for air quality"
             value={cityInput}
@@ -145,14 +148,14 @@ export function TrendsView({
             placeholder="Or enter city name..."
             className="w-44 sm:w-52 min-h-10 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
           />
-          <button
+          <Button variant="outline"
             type="submit"
             disabled={isFetchingAqi}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 text-sm font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetchingAqi ? 'animate-spin' : ''}`} />
             Update AQI
-          </button>
+          </Button>
         </form>
       </div>
 
@@ -169,7 +172,7 @@ export function TrendsView({
       <CityChoiceList choices={cityChoices} onSelect={onSelectCity} onDismiss={onDismissCityChoices} />
 
       {/* Tracking coverage */}
-      <div className="p-4 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+      <Card className="p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
         <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
           Tracking Coverage
         </span>
@@ -187,7 +190,7 @@ export function TrendsView({
             live tracking sessions are recorded.
           </p>
         )}
-      </div>
+      </Card>
 
       {/* Insight Banner */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 border border-cyan-500/25 flex items-start gap-3">
@@ -207,7 +210,7 @@ export function TrendsView({
       </div>
 
       {/* 30-Day Bouts + PM2.5 Overlay */}
-      <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
+      <Card className="p-6 border border-slate-800">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
           <div className="flex items-center gap-2">
             <CloudFog className="h-4 w-4 text-cyan-400" />
@@ -300,11 +303,11 @@ export function TrendsView({
             </table>
           </div>
         </details>
-      </div>
+      </Card>
 
       {/* Hourly + Weekly Split */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
+        <Card className="p-6 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">Hourly Coughs (Today)</h3>
           <p className="text-sm text-slate-400 mb-4">
             Coughs counted in each hour of today.
@@ -340,9 +343,9 @@ export function TrendsView({
               ? <>Busiest hour so far today: <strong className="text-white">{peakHour.label}</strong> with {peakHour.coughs} {peakHour.coughs === 1 ? 'cough' : 'coughs'}.</>
               : 'No coughs recorded yet today.'}
           </p>
-        </div>
+        </Card>
 
-        <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
+        <Card className="p-6 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">
             Past 7 Days (Daytime vs. Nighttime)
           </h3>
@@ -394,7 +397,7 @@ export function TrendsView({
             Past 7 days: <strong className="text-white">{weeklyCoughs} coughs</strong> in
             total, {weeklyNight} of them during your sleep window.
           </p>
-        </div>
+        </Card>
       </div>
     </div>
   );

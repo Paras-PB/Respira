@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { CityChoice } from '../lib/aqi';
 
 interface CityChoiceListProps {
@@ -15,22 +16,22 @@ export function CityChoiceList({ choices, onSelect, onDismiss }: CityChoiceListP
         <p className="text-sm font-semibold text-slate-200">
           Several places match that name. Which one is yours?
         </p>
-        <button
+        <Button variant="outline"
           onClick={onDismiss}
           className="px-3 text-sm text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
         >
           Cancel
-        </button>
+        </Button>
       </div>
       <div className="flex flex-wrap gap-2">
         {choices.map((choice) => (
-          <button
+          <Button variant="outline"
             key={`${choice.latitude},${choice.longitude}`}
             onClick={() => onSelect(choice)}
             className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-sm text-slate-100 hover:border-cyan-400 hover:text-cyan-200 cursor-pointer"
           >
             {choice.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

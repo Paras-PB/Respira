@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -27,6 +28,8 @@ import { describeAqi, type CityChoice } from '../lib/aqi';
 import { CityChoiceList } from './CityChoiceList';
 import { ExperimentalTag } from './ExperimentalTag';
 import { downloadBackup, parseBackup, type RespiraState } from '../lib/storage';
+import { Card } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import type {
   CheckInEntry,
   CoughEvent,
@@ -164,27 +167,27 @@ export function SummaryView({
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <button
+          <Button variant="outline"
             onClick={() => onNavigate('tracker')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/25 hover:brightness-110 transition cursor-pointer"
           >
             <Mic className="h-4 w-4" />
             Start Live Tracking
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             onClick={exportBackup}
             title="Download a full JSON backup of all data on this device"
             className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Export backup
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             onClick={() => importInputRef.current?.click()}
             title="Restore data from a Respira backup file"
             className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Import backup
-          </button>
+          </Button>
           <input
             ref={importInputRef}
             type="file"
@@ -197,13 +200,13 @@ export function SummaryView({
               if (file) void handleImportFile(file);
             }}
           />
-          <button
+          <Button variant="outline"
             onClick={() => setShowClearConfirm(true)}
             title="Clear all locally stored readings"
             className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Clear Data
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -220,13 +223,13 @@ export function SummaryView({
                 Your readings stay on this device.
               </p>
             </div>
-            <button
+            <Button variant="outline"
               type="button"
               onClick={onDismissOnboarding}
               className="shrink-0 px-3 rounded-xl border border-slate-600 text-sm font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
               Skip setup
-            </button>
+            </Button>
           </div>
           <ol className="space-y-3 text-sm text-slate-200">
             <li className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
@@ -237,13 +240,13 @@ export function SummaryView({
                   : 'Your name and sleep hours make the Doctor Brief yours.'}
               </span>
               {!hasProfile(profile) && (
-                <button
+                <Button variant="outline"
                   type="button"
                   onClick={() => onNavigate('profile')}
                   className="shrink-0 px-4 rounded-xl bg-slate-800 border border-slate-600 text-sm font-semibold text-slate-100 hover:bg-slate-700 cursor-pointer"
                 >
                   Add profile
-                </button>
+                </Button>
               )}
             </li>
             <li>
@@ -257,23 +260,23 @@ export function SummaryView({
                 <strong className="text-white">3. Run your first tracking session.</strong>{' '}
                 Tap Start Microphone, allow access, and cough a few times near the phone.
               </span>
-              <button
+              <Button variant="outline"
                 type="button"
                 onClick={() => onNavigate('tracker')}
                 className="shrink-0 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:brightness-110 cursor-pointer"
               >
                 <Mic className="h-4 w-4" aria-hidden="true" />
                 Start tracking
-              </button>
+              </Button>
             </li>
           </ol>
-          <button
+          <Button variant="outline"
             type="button"
             onClick={onDismissOnboarding}
             className="px-4 rounded-xl border border-slate-600 text-sm font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
           >
             Done — hide this guide
-          </button>
+          </Button>
         </section>
       )}
 
@@ -284,24 +287,24 @@ export function SummaryView({
             All cough events, tracking sessions, check-ins, air-quality history and vitals scans on this device will be deleted. Your profile is kept.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button variant="outline"
               onClick={exportBackup}
               className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Export backup first
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               onClick={() => setShowClearConfirm(false)}
               className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               onClick={() => { setShowClearConfirm(false); onClearData(); }}
               className="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-500 cursor-pointer"
             >
               Yes, delete all
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -324,18 +327,18 @@ export function SummaryView({
             Everything currently on this device will be replaced. This cannot be undone.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button variant="outline"
               onClick={() => setPendingImport(null)}
               className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               onClick={() => { onImportBackup(pendingImport); setPendingImport(null); }}
               className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-sm font-semibold hover:bg-cyan-500 cursor-pointer"
             >
               Yes, replace my data
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -365,13 +368,13 @@ export function SummaryView({
                   <p className="text-sm text-slate-400 mt-1">{alert.recommendation}</p>
                 </div>
               </div>
-              <button
+              <Button variant="outline"
                 onClick={() => onNavigate('report')}
                 className="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-100 hover:bg-slate-800 cursor-pointer"
               >
                 Doctor Brief
                 <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </div>
           ))}
         </div>
@@ -380,7 +383,7 @@ export function SummaryView({
       {/* Top Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Today Coughs */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <Card className="p-5 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               Today’s Coughs
@@ -408,10 +411,10 @@ export function SummaryView({
             Clustered into <span className="text-cyan-300 font-semibold">{todayBouts.length}</span>{' '}
             distinct bouts today{advanced ? ' (8s gap rule)' : ''}
           </p>
-        </div>
+        </Card>
 
         {/* 7-Day & 30-Day Averages */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <Card className="p-5 hover:border-slate-700 transition">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
             7-Day Avg / Day
           </span>
@@ -423,10 +426,10 @@ export function SummaryView({
             30-day avg: <span className="text-slate-200 font-medium">{monthAvgPerDay}/day</span>{' '}
             (full calendar days)
           </p>
-        </div>
+        </Card>
 
         {/* Nighttime Ratio */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <Card className="p-5 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               Nocturnal Share
@@ -442,16 +445,16 @@ export function SummaryView({
           <p className="mt-2 text-sm text-slate-400 truncate">
             Peak: <span className="text-indigo-300 font-medium">{reports.daily.peakWindow}</span>
           </p>
-        </div>
+        </Card>
 
         {/* Live AQI Card */}
-        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+        <Card className="p-5 hover:border-slate-700 transition">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
               {aqiIsLive ? 'Live Air Quality' : 'Air Quality'}
             </span>
             <div className="flex items-center gap-2">
-              <button
+              <Button variant="outline"
                 onClick={onUseLiveLocation}
                 disabled={isFetchingAqi}
                 title="Detect my current GPS location"
@@ -460,8 +463,8 @@ export function SummaryView({
               >
                 <LocateFixed className="h-4 w-4" aria-hidden="true" />
                 GPS
-              </button>
-              <button
+              </Button>
+              <Button variant="outline"
                 onClick={() => (profile.city ? onRefreshAqi(profile.city) : onUseLiveLocation())}
                 disabled={isFetchingAqi}
                 aria-label="Refresh air quality"
@@ -469,7 +472,7 @@ export function SummaryView({
               >
                 <RefreshCw className={`h-4 w-4 ${isFetchingAqi ? 'animate-spin' : ''}`} aria-hidden="true" />
                 Refresh
-              </button>
+              </Button>
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2.5">
@@ -513,11 +516,11 @@ export function SummaryView({
               <CityChoiceList choices={cityChoices} onSelect={onSelectCity} onDismiss={onDismissCityChoices} />
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Tracking coverage: the denominator behind cough counts */}
-      <div className="p-4 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+      <Card className="p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
         <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
           Tracking Coverage
         </span>
@@ -535,12 +538,12 @@ export function SummaryView({
             live tracking session.
           </p>
         )}
-      </div>
+      </Card>
 
       {/* Flare Risk Score + Recent Bouts */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Flare Risk */}
-        <div className="lg:col-span-3 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
+        <Card className="lg:col-span-3 p-6 border border-slate-800">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-base font-semibold text-white flex flex-wrap items-center gap-2">
@@ -569,15 +572,12 @@ export function SummaryView({
             </div>
           </div>
 
-          <div className="mt-4 h-3 w-full neu-progress rounded-full bg-slate-800">
-            <div
-              className={`h-full rounded-full bg-gradient-to-r ${riskColor
-                .split(' ')
-                .slice(0, 2)
-                .join(' ')} transition-all duration-700`}
-              style={{ width: `${flareRisk.hasEnoughData ? flareRisk.score : 0}%` }}
-            />
-          </div>
+          <Progress
+            value={flareRisk.hasEnoughData ? flareRisk.score : 0}
+            aria-label="Flare risk score"
+            className="mt-4 h-3"
+            indicatorClassName={`bg-gradient-to-r ${riskColor.split(' ').slice(0, 2).join(' ')} transition-all duration-700`}
+          />
 
           <ul className="mt-5 space-y-2">
             {flareRisk.reasons.map((r, idx) => (
@@ -587,18 +587,18 @@ export function SummaryView({
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
 
         {/* Today's Bouts Timeline */}
-        <div className="lg:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col">
+        <Card className="lg:col-span-2 p-6 flex flex-col">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-white">Recent Cough Bouts</h3>
-            <button
+            <Button variant="outline"
               onClick={() => onNavigate('trends')}
               className="inline-link text-sm text-cyan-400 hover:text-cyan-300 cursor-pointer px-2 py-2"
             >
               View trends →
-            </button>
+            </Button>
           </div>
           <div className="mt-4 space-y-2.5 flex-1">
             {todayBouts.length === 0 ? (
@@ -637,19 +637,19 @@ export function SummaryView({
                           {Math.round(bout.peakConfidence * 100)}% peak
                         </span>
                       )}
-                      <button
+                      <Button variant="outline"
                         onClick={() => onDeleteBout(bout.startTime, bout.endTime)}
                         title="Delete this bout (wrong detection)"
                         className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                       >
                         Delete
-                      </button>
+                      </Button>
                     </span>
                   </div>
                 ))
             )}
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );
