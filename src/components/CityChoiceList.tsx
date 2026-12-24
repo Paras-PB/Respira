@@ -12,12 +12,12 @@ export function CityChoiceList({ choices, onSelect, onDismiss }: CityChoiceListP
   return (
     <div className="p-3 rounded-xl bg-slate-800/70 border border-slate-700 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-200">
+        <p className="text-sm font-semibold text-slate-200">
           Several places match that name. Which one is yours?
         </p>
         <button
           onClick={onDismiss}
-          className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
+          className="px-3 text-sm text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
         >
           Cancel
         </button>
@@ -27,7 +27,7 @@ export function CityChoiceList({ choices, onSelect, onDismiss }: CityChoiceListP
           <button
             key={`${choice.latitude},${choice.longitude}`}
             onClick={() => onSelect(choice)}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs text-slate-100 hover:border-cyan-400 hover:text-cyan-200 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-sm text-slate-100 hover:border-cyan-400 hover:text-cyan-200 cursor-pointer"
           >
             {choice.label}
           </button>

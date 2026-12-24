@@ -85,8 +85,8 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
       </div>
 
       {savedBanner && (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm">
-          <CheckCircle2 className="h-4 w-4" />
+        <div role="status" className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Check-in saved locally — Flare Risk Score and Doctor Brief updated!
         </div>
       )}
@@ -130,8 +130,9 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleTrigger(t)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                    className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition cursor-pointer ${
                       selected
                         ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
                         : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800'
@@ -160,10 +161,11 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-medium text-white mb-2">
+            <label htmlFor="checkin-notes" className="block text-sm font-medium text-white mb-2">
               Notes for your doctor (optional)
             </label>
             <textarea
+              id="checkin-notes"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -186,7 +188,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
         <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
           <h3 className="text-sm font-semibold text-white">Recent Check-In History</h3>
           {sortedHistory.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4 text-center">No check-ins yet.</p>
+            <p className="text-sm text-slate-500 py-4 text-center">No check-ins yet.</p>
           ) : (
             sortedHistory.map((ci) => (
               <div
@@ -203,7 +205,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                   </span>
                   <span className="flex items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                         ci.tookMedication
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : 'bg-slate-700/70 text-slate-400'
@@ -215,13 +217,13 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                       type="button"
                       onClick={() => onDeleteCheckIn(ci.id)}
                       title="Delete this check-in"
-                      className="text-[11px] px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
+                      className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                     >
                       Delete
                     </button>
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+                <div className="grid grid-cols-2 gap-1.5 text-sm text-slate-300">
                   <span>Bouts: {ci.frequencyScore}/5</span>
                   <span>Sleep: {ci.sleepDisruptionScore}/5</span>
                   <span>Tasks: {ci.dailyTaskImpactScore}/5</span>
@@ -232,14 +234,14 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                     {ci.triggers.map((tr) => (
                       <span
                         key={tr}
-                        className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
+                        className="text-xs px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
                       >
                         {tr}
                       </span>
                     ))}
                   </div>
                 )}
-                {ci.notes && <p className="text-[11px] text-slate-400 italic">“{ci.notes}”</p>}
+                {ci.notes && <p className="text-sm text-slate-400 italic">“{ci.notes}”</p>}
               </div>
             ))
           )}
@@ -261,9 +263,9 @@ function ScoreSelector({
   reverseLabels?: boolean;
 }) {
   return (
-    <div>
+    <div role="group" aria-label={title}>
       <p className="text-sm font-medium text-white mb-2.5">{title}</p>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {SCORE_LABELS.map((item) => {
           const active = value === item.value;
           const label = reverseLabels
@@ -273,6 +275,8 @@ function ScoreSelector({
             <button
               key={item.value}
               type="button"
+              aria-pressed={active}
+              aria-label={`${item.value} — ${label}`}
               onClick={() => onChange(item.value)}
               className={`py-2.5 px-1.5 rounded-xl border text-center transition cursor-pointer ${
                 active
@@ -281,7 +285,7 @@ function ScoreSelector({
               }`}
             >
               <span className="block text-sm font-bold">{item.value}</span>
-              <span className="hidden sm:block text-[10px] mt-0.5 leading-tight">{label}</span>
+              <span className="block text-xs mt-0.5 leading-tight">{label}</span>
             </button>
           );
         })}
