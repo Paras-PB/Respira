@@ -92,7 +92,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
   return (
     <>
       {/* Desktop icon rail (labels kept under icons — patients, not fleet managers) */}
-      <aside className="no-print hidden lg:flex lg:w-28 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto border-r border-border bg-slate-900/70 backdrop-blur-xl">
+      <aside className="no-print hidden lg:flex lg:w-28 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto border-r border-border bg-background backdrop-blur-xl">
         <div className="flex flex-col items-center gap-1.5 px-2 pt-5 pb-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Wind className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
@@ -200,7 +200,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-slate-900/90 backdrop-blur-lg border-b border-border">
+      <header className="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-background/95 backdrop-blur-lg border-b border-border">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Wind className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
@@ -222,7 +222,7 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
         aria-label="Main"
         className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-7 rounded-full border border-border bg-slate-900/95 backdrop-blur-xl px-1 py-1.5 shadow-lg">
+        <div className="grid grid-cols-7 rounded-full border border-border bg-background/95 backdrop-blur-xl px-1 py-1.5 shadow-lg">
           {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
             const active = activeTab === id;
             return (

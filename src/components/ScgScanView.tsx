@@ -177,7 +177,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const { width, height } = canvas;
-    ctx.fillStyle = '#091120';
+    ctx.fillStyle = '#050505';
     ctx.fillRect(0, 0, width, height);
 
     // Subtle clinical grid lines
@@ -800,7 +800,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 aria-label="Heartbeat waveform"
                 width={680}
                 height={88}
-                className="w-full h-22 rounded-lg border border-slate-800 bg-[#091120]"
+                className="w-full h-22 rounded-lg border border-slate-800 bg-[#050505]"
               />
             </div>
 
@@ -814,7 +814,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   ref={ensembleCanvasRef}
                   width={340}
                   height={76}
-                  className="w-full h-19 rounded-lg border border-slate-800 bg-[#091120]"
+                  className="w-full h-19 rounded-lg border border-slate-800 bg-[#050505]"
                 />
               </div>
               <div>
@@ -825,7 +825,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   ref={cardiacCanvasRef}
                   width={340}
                   height={76}
-                  className="w-full h-19 rounded-lg border border-slate-800 bg-[#091120]"
+                  className="w-full h-19 rounded-lg border border-slate-800 bg-[#050505]"
                 />
               </div>
             </div>
@@ -841,7 +841,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 aria-label="Breathing waveform"
                 width={680}
                 height={68}
-                className="w-full h-17 rounded-lg border border-slate-800 bg-[#091120]"
+                className="w-full h-17 rounded-lg border border-slate-800 bg-[#050505]"
               />
             </div>
 
@@ -854,7 +854,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                     {estimate.ibiSeriesMs.length} cycles
                   </span>
                 </div>
-                <div className="h-12 flex items-end gap-1 px-2 py-1.5 rounded-lg bg-[#091120] border border-slate-800">
+                <div className="h-12 flex items-end gap-1 px-2 py-1.5 rounded-lg bg-[#050505] border border-slate-800">
                   {estimate.ibiSeriesMs.map((ibi, idx) => (
                     <div
                       key={idx}
