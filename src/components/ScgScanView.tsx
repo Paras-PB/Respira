@@ -545,7 +545,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
         <div className="flex flex-wrap items-center gap-2 self-start">
           <div className={`inline-flex min-h-10 items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-semibold transition ${
               voiceOn
-                ? 'bg-cyan-500/15 border-cyan-500/35 text-cyan-200'
+                ? 'bg-primary/15 border-primary/35 text-primary'
                 : 'bg-slate-800 border-slate-700 text-slate-400'
             }`}>
             <Switch id="voice-guide" checked={voiceOn} onCheckedChange={setVoiceOn} />
@@ -566,7 +566,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
             </Label>
           </div>
           {advanced && estimate.usedGyroscope && (phase === 'scanning' || phase === 'complete') && (
-            <Badge variant="outline" className="gap-1.5 px-3 py-1.5 bg-cyan-500/15 border-cyan-500/35 text-cyan-200">
+            <Badge variant="outline" className="gap-1.5 px-3 py-1.5 bg-primary/15 border-primary/35 text-primary">
               SCG + GCG Fusion
             </Badge>
           )}
@@ -613,7 +613,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   aria-pressed={targetSec === 30}
                   onClick={() => setTargetSec(30)}
                   className={`px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer transition ${
-                    targetSec === 30 ? 'bg-cyan-500/20 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
+                    targetSec === 30 ? 'bg-primary/20 text-primary' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   30s Quick
@@ -623,7 +623,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   aria-pressed={targetSec === 60}
                   onClick={() => setTargetSec(60)}
                   className={`px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer transition ${
-                    targetSec === 60 ? 'bg-cyan-500/20 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
+                    targetSec === 60 ? 'bg-primary/20 text-primary' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   60s Full
@@ -633,7 +633,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
           </div>
 
           {phase === 'countdown' && (
-            <div className="py-7 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-center">
+            <div className="py-7 rounded-3xl bg-cyan-500/10 border border-cyan-500/30 text-center">
               <p className="text-xs uppercase tracking-widest text-cyan-300 font-semibold">
                 Lie flat & place phone on your sternum
               </p>
@@ -875,7 +875,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
               className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer shadow-lg ${
                 phase === 'scanning' || phase === 'countdown'
                   ? 'bg-rose-500 hover:bg-rose-600 text-white shadow-rose-500/25'
-                  : 'bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-cyan-500/25'
+                  : 'bg-primary text-primary-foreground font-semibold hover:bg-primary/85 '
               }`}
             >
               {phase === 'scanning' || phase === 'countdown' ? (

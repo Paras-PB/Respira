@@ -107,7 +107,7 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
           </Button>
           <Button variant="outline"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/85 transition cursor-pointer"
           >
             <Printer className="h-4 w-4" />
             Print / Save PDF

@@ -369,7 +369,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
           {engineStatus === 'yamnet' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-200 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/15 border border-primary/35 text-primary text-xs font-semibold">
               <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
               {advanced ? 'YAMNet ML Active' : 'Ready to listen'}
             </span>
@@ -470,7 +470,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 className={`w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl font-semibold text-sm transition cursor-pointer shadow-lg ${
                   isListening
                     ? 'bg-rose-500 hover:bg-rose-600 text-white shadow-rose-500/25'
-                    : 'bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-cyan-500/25'
+                    : 'bg-primary text-primary-foreground font-semibold hover:bg-primary/85 '
                 }`}
               >
                 {engineStatus === 'loading' ? (

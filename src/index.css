@@ -5,7 +5,7 @@
      scripts are blocked by CSP, so this is CSS-only). */
   @media (prefers-color-scheme: light) {
     html {
-      background: #f8fafc;
+      background: #fafafa;
     }
   }
 
@@ -27,9 +27,37 @@
 
   /* Visible keyboard focus in both themes. */
   :focus-visible {
-    outline: 2px solid var(--color-cyan-400);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+}
+
+
+/*
+ * Haulix-style restyle: neutral near-black surfaces. Views were built
+ * with slate palette classes, so dark mode remaps slate to neutral
+ * grays (no blue tint) and light mode mirrors it below. Cyan stays as
+ * a data/chart accent only; lime is the primary accent via tokens.
+ */
+:root {
+  color-scheme: dark;
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a8a8ad;
+  --color-slate-500: #929297;
+  --color-slate-600: #838388;
+  --color-slate-700: #2c2c2e;
+  --color-slate-800: #232325;
+  --color-slate-900: #171717;
+  --color-slate-950: #0a0a0b;
+}
+
+/* Pill buttons everywhere (reference style), whatever radius class a
+   view passes. Inline text links are native <button>, not affected. */
+[data-slot='button'] {
+  border-radius: 9999px;
 }
 
 /*
@@ -46,17 +74,22 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --color-slate-50: #020617;
-  --color-slate-100: #0f172a;
-  --color-slate-200: #1e293b;
-  --color-slate-300: #334155;
-  --color-slate-400: #475569;
-  --color-slate-500: #64748b;
-  --color-slate-600: #94a3b8;
-  --color-slate-700: #cbd5e1;
-  --color-slate-800: #e2e8f0;
-  --color-slate-900: #f1f5f9;
-  --color-slate-950: #f8fafc;
+  --color-slate-50: #09090b;
+  --color-slate-100: #18181b;
+  --color-slate-200: #27272a;
+  --color-slate-300: #3f3f46;
+  --color-slate-400: #52525b;
+  --color-slate-500: #5f5f66;
+  --color-slate-600: #a1a1aa;
+  --color-slate-700: #d4d4d8;
+  --color-slate-800: #e4e4e7;
+  --color-slate-900: #f4f4f5;
+  --color-slate-950: #fafafa;
+
+  /* Lime accent darkened for light surfaces (pale lime is dark-only). */
+  --color-lime-200: #bef264;
+  --color-lime-300: #65a30d;
+  --color-lime-400: #4d7c0f;
 
   --color-cyan-100: #155e75;
   --color-cyan-200: #155e75;
@@ -126,7 +159,7 @@
    go dark. Buttons keep white text because they sit on solid/gradient
    accent backgrounds in both themes. */
 :root[data-theme='light'] .text-white {
-  color: #0f172a;
+  color: #09090b;
 }
 :root[data-theme='light'] button.text-white {
   color: #ffffff;
@@ -221,47 +254,47 @@
  * slate/cyan palette classes keep working via the remap above.
  */
 :root {
-  --radius: 0.75rem;
-  --background: #020617;
-  --foreground: #f1f5f9;
-  --card: #0f172a;
-  --card-foreground: #f1f5f9;
-  --popover: #0f172a;
-  --popover-foreground: #f1f5f9;
-  --primary: #06b6d4;
-  --primary-foreground: #020617;
-  --secondary: #1e293b;
-  --secondary-foreground: #f1f5f9;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f1f5f9;
+  --radius: 1rem;
+  --background: #0a0a0b;
+  --foreground: #fafafa;
+  --card: #171717;
+  --card-foreground: #fafafa;
+  --popover: #1c1c1e;
+  --popover-foreground: #fafafa;
+  --primary: #d9f99d;
+  --primary-foreground: #0a0a0b;
+  --secondary: #262626;
+  --secondary-foreground: #fafafa;
+  --muted: #1c1c1e;
+  --muted-foreground: #a8a8ad;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
   --destructive: #e11d48;
   --destructive-foreground: #ffffff;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #22d3ee;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #2e2e30;
+  --ring: #bef264;
 }
 :root[data-theme='light'] {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fafafa;
+  --foreground: #09090b;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #09090b;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #0891b2;
+  --popover-foreground: #09090b;
+  --primary: #4d7c0f;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #e2e8f0;
-  --accent-foreground: #0f172a;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #09090b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #e4e4e7;
+  --accent-foreground: #09090b;
   --destructive: #e11d48;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #0891b2;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #65a30d;
 }
 
 @theme inline {

@@ -96,7 +96,7 @@ export default function App() {
     document.documentElement.style.colorScheme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0f172a');
+      ?.setAttribute('content', theme === 'light' ? '#fafafa' : '#0a0a0b');
     saveTheme(theme);
   }, [theme]);
 
@@ -379,11 +379,11 @@ export default function App() {
         onToggleAdvanced={() => setAdvanced((v) => !v)}
       />
 
-      <main id="main-content" className="lg:pl-64 pb-24 lg:pb-10">
+      <main id="main-content" className="lg:pl-28 pb-24 lg:pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {saveFailed && (
             <div
-              className="mb-4 flex items-start justify-between gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40"
+              className="mb-4 flex items-start justify-between gap-3 p-4 rounded-3xl bg-rose-500/10 border border-rose-500/40"
               role="alert"
             >
               <p className="text-sm text-rose-200 leading-relaxed">
