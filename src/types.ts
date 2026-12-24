@@ -15,7 +15,7 @@ export interface CoughEvent {
   /** Classifier confidence in [0, 1] */
   confidence: number;
   /** Source of the event */
-  source: 'live';
+  source: 'live' | 'manual' | 'yamnet' | 'heuristic';
   /** Acoustic label */
   label: 'cough' | 'throat_clear';
 }
@@ -72,6 +72,7 @@ export interface DailyAirQuality {
    */
   source: 'live' | 'fallback' | 'history';
   cityLabel: string;
+  observedAt?: number;
   /** Number of hourly samples behind a daily average, when known. */
   sampleCount?: number;
 }
@@ -130,7 +131,7 @@ export interface FlareRiskSummary {
   score: number; // 0-100
   level: 'Low' | 'Moderate' | 'Elevated' | 'High';
   reasons: string[];
-  /** False when there is no data at all — UI must show "Not enough data yet", not Low Risk. */
+  /** False when coverage or baseline is insufficient — UI must show "Not enough data yet", not Low Risk. */
   hasEnoughData: boolean;
 }
 
@@ -139,7 +140,9 @@ export interface PeriodReport {
   currentCount: number;
   previousCount: number;
   currentBouts: number;
-  percentageChange: number;
+  percentageChange: number | null;
+  coveredSec: number;
+  previousCoveredSec: number;
   peakWindow: string;
   nighttimeSharePct: number;
 }
@@ -150,13 +153,15 @@ export interface VitalsReading {
   /** Resting heart rate in beats per minute */
   heartRateBpm: number;
   /** Breathing / respiratory rate in breaths per minute */
-  breathingRateRpm: number;
-  /** Heart rate variability (RMSSD in milliseconds, 0 if unavailable) */
+  breathingRateRpm: number | null;
+  /** Heart rate variability (RMSSD in milliseconds, absent if unavailable) */
   hrvRmssdMs?: number;
   /** Standard deviation of NN intervals (SDNN in ms) */
   sdnnMs?: number;
   /** Average cardiac cycle length (IBI in ms) */
   avgIbiMs?: number;
+  /** Seconds represented by the beat count */
+  analysisSec?: number;
   /** Total detected beats in the scan */
   beatCount?: number;
   /** Signal Quality Index in [0, 100] */

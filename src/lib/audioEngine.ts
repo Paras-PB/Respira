@@ -193,10 +193,9 @@ export class RespiraAudioEngine {
   private noiseFloor = 0.01;
   private lastEnergy = 0;
   private peakBurstExpiry = 0;
-  private recentCoughPeak = 0;
-  private recentCoughExpiry = 0;
 
-  private latestClassification: LiveClassification = {
+
+  private blank(): LiveClassification { return {
     label: 'silence',
     confidence: 0,
     probabilities: { cough: 0, throat_clear: 0, sneeze: 0, wheeze: 0, speech: 0, silence: 0 },
@@ -208,7 +207,17 @@ export class RespiraAudioEngine {
     burstConfirmed: false,
     topRawClasses: [],
     timestamp: Date.now(),
-  };
+  }; }
+  private latestClassification = this.blank();
+  private pending: {stream: MediaStream; ctx?: AudioContext} | null = null;
+
+  private releasePending() {
+    const pending = this.pending;
+    this.pending = null;
+    if (!pending) return;
+    pending.stream.getTracks().forEach(track => track.stop());
+    if (pending.ctx) void pending.ctx.close().catch(() => {});
+  }
 
   isRunning = false;
   private starting = false;
@@ -277,12 +286,17 @@ export class RespiraAudioEngine {
       return false;
     }
 
+    const setup: {stream: MediaStream; ctx?: AudioContext} = {stream};
+    this.pending = setup;
+    try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AudioCtx();
+    setup.ctx = ctx;
     if (ctx.state === 'suspended') {
       await ctx.resume();
+      if (cancelled()) return false;
     }
 
     const source = ctx.createMediaStreamSource(stream);
@@ -314,6 +328,7 @@ export class RespiraAudioEngine {
     processor.connect(silentGain);
     silentGain.connect(ctx.destination);
 
+    this.pending = null;
     this.stream = stream;
     this.audioCtx = ctx;
     this.analyser = analyser;
@@ -324,8 +339,7 @@ export class RespiraAudioEngine {
     this.noiseFloor = 0.01;
     this.lastEnergy = 0;
     this.peakBurstExpiry = 0;
-    this.recentCoughPeak = 0;
-    this.recentCoughExpiry = 0;
+    this.latestClassification = this.blank();
     this.isRunning = true;
 
     if (yamnetReady) {
@@ -383,17 +397,9 @@ export class RespiraAudioEngine {
             coughBandBurst
           );
 
-          // Hold brief cough peaks for 550ms so the UI meters don't blink away immediately
-          if (cls.probabilities.cough >= 0.14) {
-            this.recentCoughPeak = cls.probabilities.cough;
-            this.recentCoughExpiry = now + 550;
-          } else if (now < this.recentCoughExpiry) {
-            cls.probabilities.cough = Math.max(cls.probabilities.cough, this.recentCoughPeak * 0.9);
-          }
-
           this.latestClassification = cls;
         } catch {
-          // Ignore single-frame inference errors
+          this.latestClassification = this.blank();
         }
       }, INFERENCE_INTERVAL_MS);
     }
@@ -434,10 +440,10 @@ export class RespiraAudioEngine {
           inputLevel: Math.min(1, stats.rms * 6.5 * Math.min(2, this.micGain * 0.6)),
           snr: Math.round(stats.snr * 10) / 10,
           centroidHz: Math.round(stats.centroidHz),
-          timestamp: Date.now(),
         };
       }
 
+      if (Date.now()-this.latestClassification.timestamp > 550) this.latestClassification = this.blank();
       onFrame(this.timeData, this.latestClassification);
       this.rafId = requestAnimationFrame(tick);
     };
@@ -445,11 +451,20 @@ export class RespiraAudioEngine {
     this.rafId = requestAnimationFrame(tick);
     this.starting = false;
     return true;
+    } catch (error) {
+      if (cancelled()) return false;
+      this.stop();
+      throw error;
+    }
   }
 
   stop(): void {
     // Invalidate any in-flight start() so a late model/mic resolution cannot turn the mic on.
     this.startToken += 1;
+    this.releasePending();
+    this.latestClassification = this.blank();
+    this.ringBuffer = new Float32Array(0);
+    this.samplesCollected = 0;
     this.starting = false;
     this.isRunning = false;
     if (this.rafId !== null) {

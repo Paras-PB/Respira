@@ -82,7 +82,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">Weekly Cough Check-In</h2>
+        <h2 className="text-2xl font-bold text-white tracking-tight">Weekly check-in</h2>
         <p className="text-sm text-slate-400 mt-0.5">
           Pair objective audio counts with patient-reported quality-of-life burden & triggers
         </p>
@@ -91,8 +91,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
       {savedBanner && (
         <div role="status" className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          Check-in saved locally — Flare Risk Score and Doctor Brief updated!
-        </div>
+          Check-in added.</div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -214,7 +213,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                     </span>
                     <Button variant="outline"
                       type="button"
-                      onClick={() => onDeleteCheckIn(ci.id)}
+                      onClick={() => { if (confirm("Delete this check-in?")) onDeleteCheckIn(ci.id); }}
                       title="Delete this check-in"
                       className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                     >

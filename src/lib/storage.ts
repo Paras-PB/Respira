@@ -60,14 +60,15 @@ export function validateEvents(value: unknown): CoughEvent[] {
   for (const item of value) {
     if (!isRecord(item)) continue;
     if (!isNonEmptyString(item.id)) continue;
-    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0) continue;
+    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0 || item.timestamp > Date.now() + 60_000) continue;
     if (!isFiniteNumber(item.confidence)) continue;
     if (item.label !== undefined && item.label !== 'cough' && item.label !== 'throat_clear') continue;
     events.push({
       id: item.id,
       timestamp: item.timestamp,
       confidence: clamp(item.confidence, 0, 1),
-      source: 'live',
+      source: item.source === 'manual' || item.id.startsWith('manual-') ? 'manual' :
+        item.source === 'yamnet' || item.source === 'heuristic' ? item.source : 'live',
       label: item.label === 'throat_clear' ? 'throat_clear' : 'cough',
     });
   }
@@ -93,7 +94,7 @@ export function validateCheckIns(value: unknown): CheckInEntry[] {
   for (const item of value) {
     if (!isRecord(item)) continue;
     if (!isNonEmptyString(item.id)) continue;
-    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0) continue;
+    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0 || item.timestamp > Date.now() + 60_000) continue;
     if (
       !validScore(item.frequencyScore) ||
       !validScore(item.sleepDisruptionScore) ||
@@ -132,7 +133,8 @@ export function validateAirQuality(value: unknown): DailyAirQuality[] {
   for (const item of value) {
     if (!isRecord(item)) continue;
     if (typeof item.dateKey !== 'string' || !DATE_KEY_RE.test(item.dateKey)) continue;
-    byDate.set(item.dateKey, {
+    byDate.set(String(item.cityLabel ?? '') + '|' + item.dateKey, {
+      ...(isFiniteNumber(item.observedAt) ? {observedAt:item.observedAt} : {}),
       dateKey: item.dateKey,
       pm25: numberOrNull(item.pm25),
       pm10: numberOrNull(item.pm10),
@@ -154,10 +156,10 @@ export function validateVitals(value: unknown): VitalsReading[] {
   for (const item of value) {
     if (!isRecord(item)) continue;
     if (!isNonEmptyString(item.id)) continue;
-    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0) continue;
+    if (!isFiniteNumber(item.timestamp) || item.timestamp <= 0 || item.timestamp > Date.now() + 60_000) continue;
     if (
       !isFiniteNumber(item.heartRateBpm) ||
-      !isFiniteNumber(item.breathingRateRpm) ||
+      (item.breathingRateRpm !== null && !isFiniteNumber(item.breathingRateRpm)) ||
       !isFiniteNumber(item.signalQualityPct) ||
       !isFiniteNumber(item.durationSec)
     ) {
@@ -167,7 +169,8 @@ export function validateVitals(value: unknown): VitalsReading[] {
       id: item.id,
       timestamp: item.timestamp,
       heartRateBpm: item.heartRateBpm,
-      breathingRateRpm: item.breathingRateRpm,
+      breathingRateRpm: item.breathingRateRpm || null,
+      ...(isFiniteNumber(item.analysisSec) ? {analysisSec:item.analysisSec} : {}),
       signalQualityPct: clamp(item.signalQualityPct, 0, 100),
       durationSec: Math.max(0, item.durationSec),
       method: item.method === 'scg-gcg' ? 'scg-gcg' : 'scg',
@@ -238,76 +241,34 @@ export function validateState(value: unknown): RespiraState {
 /* Load / save                                                         */
 /* ------------------------------------------------------------------ */
 
-function safeParse(raw: string | null): unknown {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return null;
+export const STATE_KEY = 'respira.v4.snapshot';
+export interface Snapshot {revision: number; state: RespiraState}
+
+export function loadSnapshot(): Snapshot {
+  const raw = localStorage.getItem(STATE_KEY);
+  if (raw !== null) {
+    const data = JSON.parse(raw);
+    if (!Number.isSafeInteger(data?.revision) || !isRecord(data.state)) throw Error('Unreadable snapshot');
+    return {revision:data.revision,state:validateState(data.state)};
   }
+  const legacy = Object.fromEntries(Object.entries(STORAGE_KEYS).map(([name,key]) =>
+    [name, JSON.parse(localStorage.getItem(key) ?? 'null')]));
+  return {revision:0,state:validateState(legacy)};
 }
 
-function safeGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function loadState(): RespiraState {
-  try {
-    for (const v of ['v1', 'v2']) {
-      localStorage.removeItem(`respira.${v}.events`);
-      localStorage.removeItem(`respira.${v}.checkIns`);
-      localStorage.removeItem(`respira.${v}.airQuality`);
-      localStorage.removeItem(`respira.${v}.profile`);
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-
-  const initial = validateState({
-    events: safeParse(safeGet(STORAGE_KEYS.events)),
-    checkIns: safeParse(safeGet(STORAGE_KEYS.checkIns)),
-    airQuality: safeParse(safeGet(STORAGE_KEYS.airQuality)),
-    vitals: safeParse(safeGet(STORAGE_KEYS.vitals)),
-    profile: safeParse(safeGet(STORAGE_KEYS.profile)),
-    sessions: safeParse(safeGet(STORAGE_KEYS.sessions)),
-  });
-  saveState(initial);
-  return initial;
-}
-
-/**
- * Persist state. Returns false when saving failed (quota exceeded or
- * private mode) so the UI can warn instead of silently losing data.
- */
-export function saveState(state: RespiraState): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEYS.events, JSON.stringify(state.events));
-    localStorage.setItem(STORAGE_KEYS.checkIns, JSON.stringify(state.checkIns));
-    localStorage.setItem(STORAGE_KEYS.airQuality, JSON.stringify(state.airQuality));
-    localStorage.setItem(STORAGE_KEYS.vitals, JSON.stringify(state.vitals));
-    localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(state.profile));
-    localStorage.setItem(STORAGE_KEYS.sessions, JSON.stringify(state.sessions));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function clearAllLocalData(profile: PatientProfile): RespiraState {
-  const next: RespiraState = {
-    events: [],
-    checkIns: [],
-    airQuality: [],
-    vitals: [],
-    profile,
-    sessions: [],
-  };
-  saveState(next);
+export function commitSnapshot(state: RespiraState, expected: number) {
+  const raw = localStorage.getItem(STATE_KEY);
+  const revision = raw === null ? 0 : JSON.parse(raw).revision;
+  if (revision !== expected) throw Error('conflict');
+  const next = {state,revision:expected+1};
+  localStorage.setItem(STATE_KEY,JSON.stringify(next));
+  if (expected === 0) for (const key of Object.values(STORAGE_KEYS)) localStorage.removeItem(key);
   return next;
+}
+
+export function saveSnapshot(state: RespiraState, expected: number) {
+  if (!navigator.locks) return Promise.reject(Error('This browser lacks safe storage locking.'));
+  return navigator.locks.request(STATE_KEY, () => commitSnapshot(state,expected));
 }
 
 /* ------------------------------------------------------------------ */
@@ -358,15 +319,24 @@ export function parseBackup(text: string): RespiraState | null {
   }
   if (!isRecord(parsed)) return null;
 
-  if (parsed.app === 'respira' && isRecord(parsed.state)) {
-    return validateState(parsed.state);
+  const wrapped = 'app' in parsed || 'version' in parsed || 'state' in parsed;
+  const record = wrapped ? parsed.state : parsed;
+  if (wrapped && (parsed.app !== 'respira' || parsed.version !== 1)) return null;
+  if (!isRecord(record) || !isRecord(record.profile) || typeof record.profile.name !== 'string') return null;
+  const keys = ['events','checkIns','airQuality','vitals','sessions'] as const;
+  for (const key of keys) {
+    if (!wrapped && key === 'sessions' && !(key in record)) continue;
+    if (!Array.isArray(record[key])) return null;
   }
+  return validateState(record);
+}
 
-  // Legacy flat export: require at least one known collection to be present
-  // so random JSON files are rejected instead of wiping current data.
-  const knownKeys = ['events', 'checkIns', 'airQuality', 'vitals', 'profile', 'sessions'];
-  if (knownKeys.some((key) => key in parsed)) {
-    return validateState(parsed);
-  }
-  return null;
+export function readBackup(text: string) {
+  const state = parseBackup(text);
+  if (!state) return null;
+  const raw = JSON.parse(text);
+  const data = raw.state ?? raw;
+  const rejected = (['events','checkIns','airQuality','vitals','sessions'] as const)
+    .reduce((n,key)=>n+(data[key]?.length ?? 0)-state[key].length,0);
+  return {state,rejected};
 }

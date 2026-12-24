@@ -1,0 +1,25 @@
+name: Respira checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm install --prefix e2e --no-audit --no-fund
+      - run: node e2e/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node e2e/smoke.mjs

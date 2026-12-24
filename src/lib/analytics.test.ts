@@ -128,7 +128,7 @@ describe('flare score', () => {
         notes: '',
       },
     ];
-    // One cough today so there is enough data, but every other input is stale.
+    // A single event is insufficient, regardless of other inputs.
     const risk = computeFlareRisk(
       [cough(now.getTime())],
       staleAqi,
@@ -137,20 +137,25 @@ describe('flare score', () => {
       now,
       staleVitals
     );
-    expect(risk.hasEnoughData).toBe(true);
+    expect(risk.hasEnoughData).toBe(false);
     expect(risk.reasons.join(' ')).not.toMatch(/PM2\.5|breathing rate|heart rate|sleep disruption/);
     expect(risk.score).toBeLessThan(50);
   });
 
   it('uses fresh high PM2.5', () => {
+    const sessions = Array.from({length:6},(_,i)=>{
+      const endedAt=+now-i*dayMs;
+      return {id:String(i),startedAt:endedAt-3600000,endedAt,durationSec:3600};
+    });
     const risk = computeFlareRisk(
-      [cough(now.getTime())],
+      sessions.map(s=>cough(s.endedAt-60000)),
       [aqi('2026-06-15', { pm25: 90 })],
       [],
       profile,
       now,
-      []
+      [],sessions
     );
+    expect(risk.hasEnoughData).toBe(true);
     expect(risk.reasons.join(' ')).toMatch(/PM2\.5/);
   });
 
@@ -190,8 +195,8 @@ describe('correlation', () => {
 
   it('hides correlation below 10 paired days and shows it at 10', () => {
     const rows = (n: number) =>
-      Array.from({ length: n }, (_, i) => ({ pm25: 10 + i * 5, bouts: i }));
-    const nine = pm25BoutCorrelation([...rows(9), { pm25: null, bouts: 3 }]);
+      Array.from({ length: n }, (_, i) => ({ pm25: 10 + i * 5, source:"history" as const, trackedSec:3600,trackedBouts:i }));
+    const nine = pm25BoutCorrelation([...rows(9), {...rows(1)[0],pm25:null}]);
     expect(nine.correlation).toBeNull();
     expect(nine.pairedDays).toBe(9);
     const ten = pm25BoutCorrelation(rows(10));

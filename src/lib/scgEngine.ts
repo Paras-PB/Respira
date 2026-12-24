@@ -41,6 +41,7 @@ export type ScgHint =
 
 export interface ScgEstimate {
   elapsedSec: number;
+  analysisSec: number;
   sampleRateHz: number;
   usedGyroscope: boolean;
   heartRateBpm: number | null;
@@ -88,6 +89,25 @@ function mean(arr: number[]): number {
   let s = 0;
   for (let i = 0; i < arr.length; i++) s += arr[i];
   return s / arr.length;
+}
+
+// A near-exact repeat of the raw waveform is typical of a powered vibration.
+// Test the last six seconds, without assuming the apparent pulse is its fundamental.
+function repeatsExactly(signal:number[], fs:number) {
+  if (signal.length<9*fs) return false;
+  const start=signal.length-6*fs;
+  const centre=mean(signal.slice(start));
+  const power=signal.slice(start).reduce((sum,x)=>sum+(x-centre)**2,0);
+  if (!power) return true;
+  for (let lag=Math.ceil(fs*.35);lag<=fs*3;lag++) {
+    let difference=0;
+    for (let i=start;i<signal.length;i++) {
+      difference+=(signal[i]-signal[i-lag])**2;
+      if (difference>power*.01) break;
+    }
+    if (difference<=power*.01) return true;
+  }
+  return false;
 }
 
 function std(arr: number[], avg = mean(arr)): number {
@@ -432,6 +452,7 @@ export class RespiraScgEngine {
   emptyEstimate(hint: ScgHint): ScgEstimate {
     return {
       elapsedSec: 0,
+      analysisSec: 0,
       sampleRateHz: 0,
       usedGyroscope: false,
       heartRateBpm: null,
@@ -519,7 +540,7 @@ export class RespiraScgEngine {
       return { ...this.emptyEstimate('calibrating'), elapsedSec, sampleRateHz, tiltDeg, motionG };
     }
 
-    // Use last 22s for responsive live tracking, keeping full 60s for final Cardio-Wave/IBI stats
+    // Report analysis window separately from total capture time.
     const fs = Math.max(20, Math.min(60, Math.round(rawFs)));
     const analysisSamples =
       elapsedSec > 24 ? this.samples.filter((s) => s.t >= latest.t - 24) : this.samples;
@@ -654,7 +675,9 @@ export class RespiraScgEngine {
     // Reject wildly erratic beat patterns as likely motion/table artifacts
     const regularityOk =
       cycleStats.regularityPct === null || cycleStats.regularityPct >= 38;
-    const isReliableLock =
+    // Perfect repetition can be mechanical vibration.
+    const repetitive = repeatsExactly(primaryZ,fs) || (cycleStats.ibis.length >= 8 && std(cycleStats.ibis) < 3);
+    const isReliableLock = !repetitive && algorithmsAgree &&
       this.smoothedHr !== null && strongConsensus && regularityOk && allPeaks.length >= 4;
 
     if (cycleStats.rmssdMs !== null && isReliableLock) {
@@ -662,7 +685,7 @@ export class RespiraScgEngine {
         this.smoothedHrv === null
           ? cycleStats.rmssdMs
           : Math.round(this.smoothedHrv * 0.7 + cycleStats.rmssdMs * 0.3);
-    } else if (!this.smoothedHr) {
+    } else {
       this.smoothedHrv = null;
     }
 
@@ -707,10 +730,10 @@ export class RespiraScgEngine {
         bestWave = rx;
       }
       const rawRr = Math.round(bestResp.peakHz * 60);
-      if (bestResp.snrRatio >= 2.2) {
+      if (bestResp.snrRatio >= 2.2 && std(bestWave) >= .003) {
         this.smoothedRr =
           this.smoothedRr === null ? rawRr : Math.round(this.smoothedRr * 0.72 + rawRr * 0.28);
-      }
+      } else this.smoothedRr = null;
       breathWave = downsampleForPlot(
         normalizeForPlot(bestWave.slice(-Math.min(bestWave.length, fs * 12))),
         200
@@ -724,13 +747,14 @@ export class RespiraScgEngine {
 
     const estimate: ScgEstimate = {
       elapsedSec,
+      analysisSec: times.at(-1)! - times[0],
       sampleRateHz,
       usedGyroscope,
-      heartRateBpm: this.smoothedHr,
+      heartRateBpm: isReliableLock ? this.smoothedHr : null,
       fftHrBpm,
       acfHrBpm,
       algorithmsAgree,
-      breathingRateRpm: this.smoothedRr,
+      breathingRateRpm: isReliableLock ? this.smoothedRr : null,
       hrvRmssdMs: this.smoothedHrv,
       sdnnMs: cycleStats.sdnnMs,
       avgIbiMs: cycleStats.avgIbiMs,
@@ -738,7 +762,7 @@ export class RespiraScgEngine {
       maxBpm: cycleStats.maxBpm,
       beatCount: allPeaks.length,
       regularityPct: cycleStats.regularityPct,
-      signalQualityPct: sqi,
+      signalQualityPct: isReliableLock ? sqi : Math.min(47, sqi),
       tiltDeg,
       motionG,
       cardiacWave: cardiacPlot,
