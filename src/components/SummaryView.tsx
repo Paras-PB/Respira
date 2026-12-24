@@ -25,6 +25,7 @@ import {
 import { formatSleepWindow, hasProfile } from '../lib/seedData';
 import { describeAqi, type CityChoice } from '../lib/aqi';
 import { CityChoiceList } from './CityChoiceList';
+import { ExperimentalTag } from './ExperimentalTag';
 import { downloadBackup, parseBackup, type RespiraState } from '../lib/storage';
 import type {
   CheckInEntry,
@@ -54,6 +55,9 @@ interface SummaryViewProps {
   onClearData: () => void;
   onDeleteBout: (startTime: number, endTime: number) => void;
   onImportBackup: (state: RespiraState) => void;
+  advanced: boolean;
+  showOnboarding: boolean;
+  onDismissOnboarding: () => void;
 }
 
 export function SummaryView({
@@ -74,6 +78,9 @@ export function SummaryView({
   onClearData,
   onDeleteBout,
   onImportBackup,
+  advanced,
+  showOnboarding,
+  onDismissOnboarding,
 }: SummaryViewProps) {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [pendingImport, setPendingImport] = useState<RespiraState | null>(null);
@@ -152,7 +159,7 @@ export function SummaryView({
             {hasProfile(profile) ? (
               <>{profile.condition || 'Respiratory monitoring'} · Sleep window {formatSleepWindow(profile)}</>
             ) : (
-              <>Profile not set yet. <button onClick={() => onNavigate('profile')} className="text-cyan-300 underline cursor-pointer">Add your profile</button> so the Doctor Brief shows your name.</>
+              <>Profile not set yet. <button onClick={() => onNavigate('profile')} className="inline-link text-cyan-300 underline cursor-pointer">Add your profile</button> so the Doctor Brief shows your name.</>
             )}
           </p>
         </div>
@@ -167,20 +174,21 @@ export function SummaryView({
           <button
             onClick={exportBackup}
             title="Download a full JSON backup of all data on this device"
-            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
+            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Export backup
           </button>
           <button
             onClick={() => importInputRef.current?.click()}
             title="Restore data from a Respira backup file"
-            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
+            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Import backup
           </button>
           <input
             ref={importInputRef}
             type="file"
+            aria-label="Choose a Respira backup file to import"
             accept="application/json,.json"
             className="hidden"
             onChange={(e) => {
@@ -192,35 +200,105 @@ export function SummaryView({
           <button
             onClick={() => setShowClearConfirm(true)}
             title="Clear all locally stored readings"
-            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition cursor-pointer"
+            className="px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm font-medium hover:bg-slate-700/80 transition cursor-pointer"
           >
             Clear Data
           </button>
         </div>
       </div>
 
+      {showOnboarding && (
+        <section
+          aria-label="Getting started"
+          className="p-5 sm:p-6 rounded-2xl bg-cyan-500/10 border border-cyan-500/35 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-semibold text-white">Welcome — set up in 3 steps</h3>
+              <p className="text-sm text-slate-300 mt-1">
+                Respira counts coughs and tracks heart and breathing from this phone.
+                Your readings stay on this device.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissOnboarding}
+              className="shrink-0 px-3 rounded-xl border border-slate-600 text-sm font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+            >
+              Skip setup
+            </button>
+          </div>
+          <ol className="space-y-3 text-sm text-slate-200">
+            <li className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <span className="flex-1">
+                <strong className="text-white">1. Add your profile.</strong>{' '}
+                {hasProfile(profile)
+                  ? `Done — hello, ${profile.name.split(' ')[0]}.`
+                  : 'Your name and sleep hours make the Doctor Brief yours.'}
+              </span>
+              {!hasProfile(profile) && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('profile')}
+                  className="shrink-0 px-4 rounded-xl bg-slate-800 border border-slate-600 text-sm font-semibold text-slate-100 hover:bg-slate-700 cursor-pointer"
+                >
+                  Add profile
+                </button>
+              )}
+            </li>
+            <li>
+              <strong className="text-white">2. Permissions, explained.</strong> The
+              microphone is used only while you track, and audio is analyzed on this
+              phone — it is never uploaded. Location is requested only when you tap
+              GPS, and is sent to Open-Meteo and BigDataCloud to get air quality.
+            </li>
+            <li className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <span className="flex-1">
+                <strong className="text-white">3. Run your first tracking session.</strong>{' '}
+                Tap Start Microphone, allow access, and cough a few times near the phone.
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('tracker')}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:brightness-110 cursor-pointer"
+              >
+                <Mic className="h-4 w-4" aria-hidden="true" />
+                Start tracking
+              </button>
+            </li>
+          </ol>
+          <button
+            type="button"
+            onClick={onDismissOnboarding}
+            className="px-4 rounded-xl border border-slate-600 text-sm font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+          >
+            Done — hide this guide
+          </button>
+        </section>
+      )}
+
       {showClearConfirm && (
         <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/40 space-y-3" role="alertdialog" aria-label="Confirm delete all data">
           <p className="text-sm font-semibold text-white">Delete all readings? This cannot be undone.</p>
-          <p className="text-xs text-slate-300">
+          <p className="text-sm text-slate-300">
             All cough events, tracking sessions, check-ins, air-quality history and vitals scans on this device will be deleted. Your profile is kept.
           </p>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={exportBackup}
-              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Export backup first
             </button>
             <button
               onClick={() => setShowClearConfirm(false)}
-              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Cancel
             </button>
             <button
               onClick={() => { setShowClearConfirm(false); onClearData(); }}
-              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-500 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-500 cursor-pointer"
             >
               Yes, delete all
             </button>
@@ -229,7 +307,7 @@ export function SummaryView({
       )}
 
       {importError && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+        <div role="alert" className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">
           {importError}
         </div>
       )}
@@ -237,7 +315,7 @@ export function SummaryView({
       {pendingImport && (
         <div className="p-5 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 space-y-3" role="alertdialog" aria-label="Confirm import backup">
           <p className="text-sm font-semibold text-white">Replace current data with this backup?</p>
-          <p className="text-xs text-slate-300">
+          <p className="text-sm text-slate-300">
             The backup contains {pendingImport.events.length} cough events,{' '}
             {pendingImport.sessions.length} tracking sessions, {pendingImport.checkIns.length}{' '}
             check-ins, {pendingImport.vitals.length} vitals scans and{' '}
@@ -248,13 +326,13 @@ export function SummaryView({
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setPendingImport(null)}
-              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
             >
               Cancel
             </button>
             <button
               onClick={() => { onImportBackup(pendingImport); setPendingImport(null); }}
-              className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-sm font-semibold hover:bg-cyan-500 cursor-pointer"
             >
               Yes, replace my data
             </button>
@@ -268,6 +346,7 @@ export function SummaryView({
           {alerts.slice(0, 2).map((alert) => (
             <div
               key={alert.id}
+              role="alert"
               className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border ${
                 alert.severity === 'critical'
                   ? 'bg-rose-500/10 border-rose-500/35'
@@ -282,13 +361,13 @@ export function SummaryView({
                 />
                 <div>
                   <p className="text-sm font-semibold text-white">{alert.title}</p>
-                  <p className="text-xs text-slate-300 mt-0.5">{alert.detail}</p>
-                  <p className="text-xs text-slate-400 mt-1">{alert.recommendation}</p>
+                  <p className="text-sm text-slate-300 mt-0.5">{alert.detail}</p>
+                  <p className="text-sm text-slate-400 mt-1">{alert.recommendation}</p>
                 </div>
               </div>
               <button
                 onClick={() => onNavigate('report')}
-                className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-100 hover:bg-slate-800 cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-100 hover:bg-slate-800 cursor-pointer"
               >
                 Doctor Brief
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -325,9 +404,9 @@ export function SummaryView({
             <span className="text-4xl font-bold text-white tabular-nums">{todayCount}</span>
             <span className="text-sm text-slate-400">coughs</span>
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-sm text-slate-400">
             Clustered into <span className="text-cyan-300 font-semibold">{todayBouts.length}</span>{' '}
-            distinct bouts today (8s gap rule)
+            distinct bouts today{advanced ? ' (8s gap rule)' : ''}
           </p>
         </div>
 
@@ -340,7 +419,7 @@ export function SummaryView({
             <span className="text-4xl font-bold text-white tabular-nums">{weekAvgPerDay}</span>
             <span className="text-sm text-slate-400">coughs/day</span>
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-sm text-slate-400">
             30-day avg: <span className="text-slate-200 font-medium">{monthAvgPerDay}/day</span>{' '}
             (full calendar days)
           </p>
@@ -360,7 +439,7 @@ export function SummaryView({
             </span>
             <span className="text-sm text-slate-400">overnight</span>
           </div>
-          <p className="mt-2 text-xs text-slate-400 truncate">
+          <p className="mt-2 text-sm text-slate-400 truncate">
             Peak: <span className="text-indigo-300 font-medium">{reports.daily.peakWindow}</span>
           </p>
         </div>
@@ -376,17 +455,19 @@ export function SummaryView({
                 onClick={onUseLiveLocation}
                 disabled={isFetchingAqi}
                 title="Detect my current GPS location"
-                className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 cursor-pointer disabled:opacity-50"
+                aria-label="Use my GPS location for air quality"
+                className="inline-flex items-center gap-1 px-2.5 rounded-lg border border-emerald-500/30 text-sm font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer disabled:opacity-50"
               >
-                <LocateFixed className="h-3 w-3" />
+                <LocateFixed className="h-4 w-4" aria-hidden="true" />
                 GPS
               </button>
               <button
                 onClick={() => (profile.city ? onRefreshAqi(profile.city) : onUseLiveLocation())}
                 disabled={isFetchingAqi}
-                className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer disabled:opacity-50"
+                aria-label="Refresh air quality"
+                className="inline-flex items-center gap-1 px-2.5 rounded-lg border border-cyan-500/30 text-sm font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`h-3 w-3 ${isFetchingAqi ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${isFetchingAqi ? 'animate-spin' : ''}`} aria-hidden="true" />
                 Refresh
               </button>
             </div>
@@ -399,12 +480,12 @@ export function SummaryView({
               AQI
             </span>
             {aqiMeta && (
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${aqiMeta.badgeClass}`}>
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${aqiMeta.badgeClass}`}>
                 {aqiMeta.label}
               </span>
             )}
           </div>
-          <p className="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
+          <p className="mt-2 text-sm text-slate-400 flex items-center gap-1.5">
             <CloudFog className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             <span className="truncate">
               PM2.5: {latestAqi && latestAqi.pm25 !== null ? `${Math.round(latestAqi.pm25)} µg/m³` : '--'} ·{' '}
@@ -412,20 +493,20 @@ export function SummaryView({
             </span>
           </p>
           {latestAqi && !aqiIsLive && (
-            <p className="mt-1.5 text-[11px] text-amber-300">
+            <p className="mt-1.5 text-sm text-amber-300">
               {latestAqi.source === 'history' && latestAqi.dateKey === toLocalDateKey(new Date())
                 ? `Daily average so far today (${latestAqi.dateKey}), not a live reading. Tap Refresh or GPS for live.`
                 : `Last updated: ${latestAqi.dateKey}. Tap Refresh or GPS for today.`}
             </p>
           )}
           {latestAqi && aqiIsLive && (
-            <p className="mt-1.5 text-[11px] text-slate-500">Updated today ({latestAqi.dateKey})</p>
+            <p className="mt-1.5 text-sm text-slate-500">Updated today ({latestAqi.dateKey})</p>
           )}
-          <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+          <p className="mt-1.5 text-sm text-slate-500 leading-snug">
             GPS is used only when you tap it. Your location is sent to Open-Meteo and BigDataCloud to get air quality. Audio never leaves your phone.
           </p>
           {aqiError && (
-            <p className="mt-1.5 text-[10px] text-amber-300 leading-snug">{aqiError}</p>
+            <p role="alert" className="mt-1.5 text-sm text-amber-300 leading-snug">{aqiError}</p>
           )}
           {cityChoices.length > 0 && (
             <div className="mt-2">
@@ -462,9 +543,13 @@ export function SummaryView({
         <div className="lg:col-span-3 p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h3 className="text-base font-semibold text-white">Flare-Up Early Warning Score</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Blends 3-day bout acceleration, nocturnal ratio, PM2.5, and symptom burden
+              <h3 className="text-base font-semibold text-white flex flex-wrap items-center gap-2">
+                Flare-Up Early Warning Score
+                <ExperimentalTag />
+              </h3>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Blends 3-day bout acceleration, nocturnal ratio, PM2.5, and symptom burden.
+                This score has not been tested against medical outcomes.
               </p>
             </div>
             <div className="text-right">
@@ -510,7 +595,7 @@ export function SummaryView({
             <h3 className="text-base font-semibold text-white">Recent Cough Bouts</h3>
             <button
               onClick={() => onNavigate('trends')}
-              className="text-xs text-cyan-400 hover:text-cyan-300 cursor-pointer"
+              className="inline-link text-sm text-cyan-400 hover:text-cyan-300 cursor-pointer px-2 py-2"
             >
               View trends →
             </button>
@@ -533,12 +618,12 @@ export function SummaryView({
                       <p className="text-sm font-medium text-white">
                         {bout.eventCount} {bout.eventCount === 1 ? 'cough' : 'coughs'}
                         {bout.isNighttime && (
-                          <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+                          <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
                             Night
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-sm text-slate-400">
                         {new Date(bout.startTime).toLocaleTimeString([], {
                           hour: 'numeric',
                           minute: '2-digit',
@@ -547,13 +632,15 @@ export function SummaryView({
                       </p>
                     </div>
                     <span className="flex items-center gap-2">
-                      <span className="text-xs font-mono text-cyan-300">
-                        {Math.round(bout.peakConfidence * 100)}% peak
-                      </span>
+                      {advanced && (
+                        <span className="text-xs font-mono text-cyan-300">
+                          {Math.round(bout.peakConfidence * 100)}% peak
+                        </span>
+                      )}
                       <button
                         onClick={() => onDeleteBout(bout.startTime, bout.endTime)}
                         title="Delete this bout (wrong detection)"
-                        className="text-[11px] px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
+                        className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                       >
                         Delete
                       </button>

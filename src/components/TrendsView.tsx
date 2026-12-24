@@ -21,6 +21,8 @@ import {
 import type { CoughEvent, DailyAirQuality, PatientProfile, TrackingSession } from '../types';
 import type { CityChoice } from '../lib/aqi';
 import { CityChoiceList } from './CityChoiceList';
+import { ExperimentalTag } from './ExperimentalTag';
+import type { Theme } from '../lib/preferences';
 import { formatSleepWindow } from '../lib/seedData';
 
 interface TrendsViewProps {
@@ -36,6 +38,8 @@ interface TrendsViewProps {
   onRefreshAqi: (city: string) => void;
   onUseLiveLocation: () => void;
   onCityChange: (city: string) => void;
+  advanced: boolean;
+  theme: Theme;
 }
 
 export function TrendsView({
@@ -51,6 +55,8 @@ export function TrendsView({
   onRefreshAqi,
   onUseLiveLocation,
   onCityChange,
+  advanced,
+  theme,
 }: TrendsViewProps) {
   const [cityInput, setCityInput] = useState(profile.city);
 
@@ -72,16 +78,23 @@ export function TrendsView({
   const { correlation, pairedDays } = pm25BoutCorrelation(monthly);
   const paired = { length: pairedDays };
 
+  const rSuffix = advanced && correlation !== null ? ` (r = ${correlation})` : '';
   const corrLabel =
     correlation === null
-      ? `Insufficient paired data (${paired.length} of 10 days needed)`
+      ? `Not enough paired data yet (${paired.length} of 10 days needed)`
       : correlation >= 0.6
-      ? `Strong positive (r = ${correlation})`
+      ? `Strong link${rSuffix}`
       : correlation >= 0.3
-      ? `Moderate positive (r = ${correlation})`
+      ? `Moderate link${rSuffix}`
       : correlation <= -0.3
-      ? `Inverse trend (r = ${correlation})`
-      : `Weak correlation (r = ${correlation})`;
+      ? `Inverse trend${rSuffix}`
+      : `Weak or no link${rSuffix}`;
+
+  // Recharts takes literal colours, so pick them per theme.
+  const chart =
+    theme === 'light'
+      ? { grid: '#e2e8f0', tick: '#475569', tooltipBg: '#ffffff', tooltipBorder: '#cbd5e1' }
+      : { grid: '#1e293b', tick: '#94a3b8', tooltipBg: '#0f172a', tooltipBorder: '#334155' };
 
   const applyCity = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +104,15 @@ export function TrendsView({
     onRefreshAqi(cleaned);
   };
 
+  const monthlyBouts = monthly.reduce((sum, d) => sum + d.bouts, 0);
+  const monthlyPmDays = monthly.filter((d) => d.pm25 !== null).length;
+  const peakHour = hourly.reduce(
+    (best, h) => (h.coughs > best.coughs ? h : best),
+    hourly[0] ?? { label: '--', coughs: 0 }
+  );
+  const weeklyCoughs = weekly.reduce((sum, d) => sum + d.coughs, 0);
+  const weeklyNight = weekly.reduce((sum, d) => sum + d.nighttimeCoughs, 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -99,7 +121,9 @@ export function TrendsView({
             Trends & Environmental Correlation
           </h2>
           <p className="text-sm text-slate-400 mt-0.5">
-            Exact hourly bucketing, bout clustering, and PM2.5 air quality overlay
+            {advanced
+              ? 'Exact hourly bucketing, bout clustering, and PM2.5 air quality overlay'
+              : 'Your cough patterns by hour, day and air quality'}
           </p>
         </div>
 
@@ -108,22 +132,23 @@ export function TrendsView({
             type="button"
             onClick={onUseLiveLocation}
             disabled={isFetchingAqi}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm font-semibold hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50"
           >
             <LocateFixed className="h-3.5 w-3.5" />
             Use Live Location
           </button>
           <input
             type="text"
+            aria-label="City name for air quality"
             value={cityInput}
             onChange={(e) => setCityInput(e.target.value)}
             placeholder="Or enter city name..."
-            className="w-44 sm:w-52 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+            className="w-44 sm:w-52 min-h-10 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
           />
           <button
             type="submit"
             disabled={isFetchingAqi}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 text-sm font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetchingAqi ? 'animate-spin' : ''}`} />
             Update AQI
@@ -131,12 +156,12 @@ export function TrendsView({
         </form>
       </div>
 
-      <p className="text-[11px] text-slate-500">
+      <p className="text-sm text-slate-500">
         GPS is used only when you tap "Use Live Location". Your location is sent to Open-Meteo and BigDataCloud to get air quality. Audio never leaves your phone.
       </p>
 
       {aqiError && (
-        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+        <div role="alert" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
           {aqiError}
         </div>
       )}
@@ -168,11 +193,15 @@ export function TrendsView({
       <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 border border-cyan-500/25 flex items-start gap-3">
         <Sparkles className="h-5 w-5 text-cyan-300 shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-semibold text-white">
-            Cough Bouts vs. PM2.5 Correlation: <span className="text-cyan-300">{corrLabel}</span>
+          <p className="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
+            Cough bouts vs. air pollution (PM2.5): <span className="text-cyan-300">{corrLabel}</span>
+            <ExperimentalTag />
           </p>
-          <p className="text-xs text-slate-300 mt-0.5">
-            Computed across {paired.length} paired days (minimum 10). A positive r-value suggests higher fine particulate pollution coincides with more frequent cough bouts. This is a coincidence check, not proof of cause.
+          <p className="text-sm text-slate-300 mt-0.5">
+            Based on {paired.length} days that have both cough and air-quality data
+            (minimum 10). It only shows whether worse air and more coughing happen on
+            the same days — it does not prove pollution caused the coughs, and it has
+            not been validated.
           </p>
         </div>
       </div>
@@ -186,29 +215,33 @@ export function TrendsView({
               30-Day Cough Bouts vs. PM2.5 (µg/m³)
             </h3>
           </div>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-xs text-slate-400">
             Bars = Cough Bouts · Line = PM2.5 daily average (gaps = no data)
           </span>
         </div>
-        <div className="h-72 w-full">
+        <div
+          className="h-72 w-full"
+          role="img"
+          aria-label={`Bar and line chart: cough bouts and PM2.5 for the last 30 days. ${monthlyBouts} bouts in total; air quality data on ${monthlyPmDays} of 30 days.`}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={monthly} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
+                tick={{ fill: chart.tick, fontSize: 12 }}
                 interval={3}
               />
-              <YAxis yAxisId="left" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+              <YAxis yAxisId="left" tick={{ fill: chart.tick, fontSize: 12 }} />
               <YAxis
                 yAxisId="right"
                 orientation="right"
-                tick={{ fill: '#f59e0b', fontSize: 11 }}
+                tick={{ fill: '#b45309', fontSize: 12 }}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0f172a',
-                  borderColor: '#334155',
+                  backgroundColor: chart.tooltipBg,
+                  borderColor: chart.tooltipBorder,
                   borderRadius: '12px',
                   fontSize: '12px',
                 }}
@@ -232,25 +265,64 @@ export function TrendsView({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+        <p className="mt-3 text-sm text-slate-300">
+          In the last 30 days: <strong className="text-white">{monthlyBouts} cough bouts</strong>{' '}
+          recorded, with air-quality (PM2.5) data on {monthlyPmDays} of 30 days.
+          Gaps in the orange line mean no air-quality data for that day.
+        </p>
+        <details className="mt-2">
+          <summary className="text-sm font-semibold text-cyan-300 cursor-pointer py-2">
+            See the 30-day data as a table
+          </summary>
+          <div className="overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-slate-800">
+            <table className="w-full text-sm text-left">
+              <caption className="sr-only">Daily cough bouts and PM2.5 for the last 30 days</caption>
+              <thead>
+                <tr className="bg-slate-800/70 text-slate-200">
+                  <th scope="col" className="px-3 py-2 font-semibold">Date</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Coughs</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Bouts</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Night coughs</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">PM2.5 (µg/m³)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.map((d) => (
+                  <tr key={d.dateKey} className="border-t border-slate-800 text-slate-300">
+                    <td className="px-3 py-1.5">{d.dateKey}</td>
+                    <td className="px-3 py-1.5">{d.coughs}</td>
+                    <td className="px-3 py-1.5">{d.bouts}</td>
+                    <td className="px-3 py-1.5">{d.nighttimeCoughs}</td>
+                    <td className="px-3 py-1.5">{d.pm25 !== null ? Math.round(d.pm25) : 'No data'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       {/* Hourly + Weekly Split */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">Hourly Coughs (Today)</h3>
-          <p className="text-xs text-slate-400 mb-4">
-            Exact hour-aligned buckets (00:00–23:59)
+          <p className="text-sm text-slate-400 mb-4">
+            Coughs counted in each hour of today.
           </p>
-          <div className="h-60 w-full">
+          <div
+            className="h-60 w-full"
+            role="img"
+            aria-label={`Bar chart of coughs by hour today. Peak hour ${peakHour.label} with ${peakHour.coughs} coughs.`}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={hourly} margin={{ top: 5, right: 5, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: '#94a3b8', fontSize: 10 }}
+                  tick={{ fill: chart.tick, fontSize: 12 }}
                   interval={2}
                 />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} allowDecimals={false} />
+                <YAxis tick={{ fill: chart.tick, fontSize: 12 }} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#0f172a',
@@ -263,16 +335,25 @@ export function TrendsView({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <p className="mt-3 text-sm text-slate-300">
+            {peakHour.coughs > 0
+              ? <>Busiest hour so far today: <strong className="text-white">{peakHour.label}</strong> with {peakHour.coughs} {peakHour.coughs === 1 ? 'cough' : 'coughs'}.</>
+              : 'No coughs recorded yet today.'}
+          </p>
         </div>
 
         <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">
             Past 7 Days (Daytime vs. Nighttime)
           </h3>
-          <p className="text-xs text-slate-400 mb-4">
+          <p className="text-sm text-slate-400 mb-4">
             Night window: {formatSleepWindow(profile)}
           </p>
-          <div className="h-60 w-full">
+          <div
+            className="h-60 w-full"
+            role="img"
+            aria-label={`Stacked bar chart of daytime and nighttime coughs for the past 7 days. ${weeklyCoughs} coughs in total, ${weeklyNight} at night.`}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={weekly.map((d) => ({
@@ -281,9 +362,9 @@ export function TrendsView({
                 }))}
                 margin={{ top: 5, right: 5, left: -18, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+                <XAxis dataKey="label" tick={{ fill: chart.tick, fontSize: 12 }} />
+                <YAxis tick={{ fill: chart.tick, fontSize: 12 }} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#0f172a',
@@ -309,6 +390,10 @@ export function TrendsView({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <p className="mt-3 text-sm text-slate-300">
+            Past 7 days: <strong className="text-white">{weeklyCoughs} coughs</strong> in
+            total, {weeklyNight} of them during your sleep window.
+          </p>
         </div>
       </div>
     </div>

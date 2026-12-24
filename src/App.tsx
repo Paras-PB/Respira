@@ -13,6 +13,17 @@ import {
   type CityChoice,
 } from './lib/aqi';
 import { clearAllLocalData, loadState, saveState, type RespiraState } from './lib/storage';
+import { hasProfile } from './lib/seedData';
+import {
+  loadAdvanced,
+  loadOnboardingDismissed,
+  loadTheme,
+  saveAdvanced,
+  saveOnboardingDismissed,
+  saveTheme,
+  type Theme,
+} from './lib/preferences';
+import { pathForTab, tabFromPath } from './lib/routing';
 import type {
   CheckInEntry,
   CoughEvent,
@@ -44,12 +55,118 @@ function ViewLoading() {
 
 export default function App() {
   const [state, setState] = useState<RespiraState>(() => loadState());
-  const [activeTab, setActiveTab] = useState<NavTab>('summary');
+  // One URL per tab: the starting tab comes from the address bar so
+  // refresh and shared links land on the right screen.
+  const [activeTab, setActiveTab] = useState<NavTab>(
+    () => tabFromPath(window.location.pathname) ?? 'summary'
+  );
   const [isFetchingAqi, setIsFetchingAqi] = useState(false);
   const [aqiError, setAqiError] = useState<string | null>(null);
   const [cityChoices, setCityChoices] = useState<CityChoice[]>([]);
   const [isTrackingLive, setIsTrackingLive] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() =>
+    loadTheme(
+      state.events.length > 0 ||
+        state.checkIns.length > 0 ||
+        state.vitals.length > 0 ||
+        state.sessions.length > 0 ||
+        hasProfile(state.profile)
+    )
+  );
+  const [advanced, setAdvanced] = useState<boolean>(() => loadAdvanced());
+  // Onboarding eligibility is captured once at first open (empty profile
+  // and no data, never dismissed) so completing step 1 does not make
+  // the guide vanish before the tracking step. Returning users with
+  // data never see it.
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(
+    () =>
+      !loadOnboardingDismissed() &&
+      !hasProfile(state.profile) &&
+      state.events.length === 0 &&
+      state.checkIns.length === 0 &&
+      state.vitals.length === 0 &&
+      state.sessions.length === 0
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0f172a');
+    saveTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    saveAdvanced(advanced);
+  }, [advanced]);
+
+  const dismissOnboarding = useCallback(() => {
+    saveOnboardingDismissed();
+    setShowOnboarding(false);
+  }, []);
+
+  /**
+   * Leaving a running mic session or chest scan stops it (the session
+   * is still recorded), so ask first instead of silently ending it.
+   * Returns false when the user chooses to stay.
+   */
+  const confirmLeaveActiveSession = useCallback(
+    (nextTab: NavTab): boolean => {
+      if (nextTab === activeTab) return true;
+      if (activeTab === 'tracker' && isTrackingLive) {
+        return window.confirm(
+          'Tracking is running. Leave and stop tracking? Your tracked time so far will be saved.'
+        );
+      }
+      if (activeTab === 'vitals' && isScanning) {
+        return window.confirm('A heart scan is running. Leave and stop the scan?');
+      }
+      return true;
+    },
+    [activeTab, isTrackingLive, isScanning]
+  );
+
+  const navigate = useCallback(
+    (tab: NavTab) => {
+      if (!confirmLeaveActiveSession(tab)) return;
+      setActiveTab(tab);
+      if (window.location.pathname !== pathForTab(tab)) {
+        window.history.pushState(null, '', pathForTab(tab));
+      }
+    },
+    [confirmLeaveActiveSession]
+  );
+
+  // Normalize unknown/root URLs and follow browser back/forward.
+  useEffect(() => {
+    if (tabFromPath(window.location.pathname) === null) {
+      window.history.replaceState(null, '', pathForTab('summary'));
+    }
+    const onPopState = () => {
+      const tab = tabFromPath(window.location.pathname) ?? 'summary';
+      if (!confirmLeaveActiveSession(tab)) {
+        // Stay: restore the current tab's URL.
+        window.history.pushState(null, '', pathForTab(activeTab));
+        return;
+      }
+      setActiveTab(tab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [activeTab, confirmLeaveActiveSession]);
+
+  // Warn before closing/reloading mid-session.
+  useEffect(() => {
+    if (!isTrackingLive && !isScanning) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isTrackingLive, isScanning]);
 
   useEffect(() => {
     // Surface storage failures (full / private mode) instead of losing
@@ -244,28 +361,38 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-3 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-cyan-600 focus:text-white text-sm font-semibold"
+      >
+        Skip to main content
+      </a>
       <Sidebar
         activeTab={activeTab}
-        onSelect={setActiveTab}
+        onSelect={navigate}
         alertCount={alerts.length}
         isTrackingLive={isTrackingLive}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        advanced={advanced}
+        onToggleAdvanced={() => setAdvanced((v) => !v)}
       />
 
-      <main className="lg:pl-64 pb-24 lg:pb-10">
+      <main id="main-content" className="lg:pl-64 pb-24 lg:pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {saveFailed && (
             <div
               className="mb-4 flex items-start justify-between gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40"
               role="alert"
             >
-              <p className="text-xs text-rose-200 leading-relaxed">
+              <p className="text-sm text-rose-200 leading-relaxed">
                 <strong>Could not save your data on this device.</strong> Storage may be
                 full or this browser is in private mode. New readings may be lost when
                 you close the app — export a backup from the Summary tab to keep them.
               </p>
               <button
                 onClick={() => setSaveFailed(false)}
-                className="shrink-0 text-xs font-semibold text-rose-200 hover:text-white cursor-pointer"
+                className="shrink-0 px-3 text-sm font-semibold text-rose-200 hover:text-white cursor-pointer"
               >
                 Dismiss
               </button>
@@ -287,10 +414,13 @@ export default function App() {
               onDismissCityChoices={() => setCityChoices([])}
               onRefreshAqi={handleRefreshAqi}
               onUseLiveLocation={handleUseLiveLocation}
-              onNavigate={setActiveTab}
+              onNavigate={navigate}
               onClearData={handleClearData}
               onDeleteBout={handleDeleteBout}
               onImportBackup={handleImportBackup}
+              advanced={advanced}
+              showOnboarding={showOnboarding}
+              onDismissOnboarding={dismissOnboarding}
             />
           )}
 
@@ -301,6 +431,7 @@ export default function App() {
                 onDeleteEvent={handleDeleteEvent}
                 onSessionEnd={handleSessionEnd}
                 onListeningChange={setIsTrackingLive}
+                advanced={advanced}
               />
             </Suspense>
           )}
@@ -311,6 +442,8 @@ export default function App() {
                 vitals={state.vitals}
                 onSaveReading={handleSaveVitals}
                 onDeleteReading={handleDeleteVitals}
+                onScanningChange={setIsScanning}
+                advanced={advanced}
               />
             </Suspense>
           )}
@@ -338,6 +471,8 @@ export default function App() {
                 onRefreshAqi={handleRefreshAqi}
                 onUseLiveLocation={handleUseLiveLocation}
                 onCityChange={handleCityChange}
+                advanced={advanced}
+                theme={theme}
               />
             </Suspense>
           )}

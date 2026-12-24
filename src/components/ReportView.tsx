@@ -150,7 +150,7 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
                 key={r.title}
                 className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1"
               >
-                <p className="text-[11px] font-semibold text-slate-500 uppercase">{r.title}</p>
+                <p className="text-xs font-semibold text-slate-500 uppercase">{r.title}</p>
                 <p className="text-2xl font-bold text-slate-900">
                   {r.currentCount}{' '}
                   <span className="text-xs font-normal text-slate-500">
@@ -165,16 +165,16 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
                   {r.percentageChange > 0 ? `↑ +${r.percentageChange}%` : `↓ ${r.percentageChange}%`}{' '}
                   vs prior period ({r.previousCount})
                 </p>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-xs text-slate-600">
                   Peak: <strong>{r.peakWindow}</strong>
                 </p>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-xs text-slate-600">
                   Nocturnal share: <strong>{r.nighttimeSharePct}%</strong>
                 </p>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[11px] text-slate-600">
+          <p className="mt-3 text-xs text-slate-600">
             <strong>Tracking coverage:</strong>{' '}
             {tracking.totalDurationSec > 0
               ? `${formatTrackedDuration(tracking.totalDurationSec)} of live tracking across ${tracking.sessionCount} ${tracking.sessionCount === 1 ? 'session' : 'sessions'} · ${tracking.coughsDuringTracking} coughs recorded while tracking · ${tracking.coughsPerTrackedHour} coughs per tracked hour. Counts outside tracked time are not included in the rate.`
@@ -224,13 +224,13 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
             </h3>
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
               <p>
-                <strong>Flare-Up Risk Score:</strong>{' '}
+                <strong>Flare-Up Risk Score (experimental — not validated):</strong>{' '}
                 {flareRisk.hasEnoughData
                   ? `${flareRisk.score}/100 (${flareRisk.level})`
                   : 'Not enough data yet'}
               </p>
               <p>
-                <strong>PM2.5 ↔ Cough Bout Correlation:</strong>{' '}
+                <strong>PM2.5 ↔ Cough Bout Correlation (experimental — not validated):</strong>{' '}
                 {corr !== null
                   ? `r = ${corr} (${paired.length} paired days)`
                   : `Insufficient paired data (${paired.length} of 10 days needed)`}
@@ -246,7 +246,7 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
                       latestVitals.hrvRmssdMs && latestVitals.hrvRmssdMs > 0
                         ? ` · HRV ${latestVitals.hrvRmssdMs} ms`
                         : ''
-                    } (SQI ${latestVitals.signalQualityPct}%)`
+                    } (signal quality ${latestVitals.signalQualityPct}%; HRV and signal quality are experimental — not validated)`
                   : 'No SCG scan recorded'}
               </p>
               <ul className="list-disc pl-4 space-y-0.5 pt-1 text-slate-600">
@@ -281,8 +281,8 @@ export function ReportView({ events, checkIns, airQuality, vitals, sessions, pro
           )}
         </section>
 
-        <footer className="pt-4 border-t border-slate-200 text-[10px] text-slate-500 leading-relaxed">
-          <strong>Disclaimer:</strong> Respira is an educational/hackathon digital health prototype and does not provide a medical diagnosis. Acoustic screening is performed strictly on-device; raw audio is never recorded or transmitted.
+        <footer className="pt-4 border-t border-slate-200 text-sm text-slate-600 leading-relaxed">
+          <strong>Disclaimer:</strong> Respira is an educational/hackathon digital health prototype and does not provide a medical diagnosis. The Flare-Up Risk Score, HRV, signal quality and PM2.5 correlation are <strong>experimental and not validated</strong> against reference measurements; cough counts and chest-scan heart/breathing rates have not yet been accuracy-tested. Acoustic screening is performed strictly on-device; raw audio is never recorded or transmitted. Location is sent to Open-Meteo/BigDataCloud only when the user requests air quality.
         </footer>
       </article>
     </div>

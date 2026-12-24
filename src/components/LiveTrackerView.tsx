@@ -24,6 +24,7 @@ interface LiveTrackerViewProps {
   onDeleteEvent: (eventId: string) => void;
   onSessionEnd: (session: TrackingSession) => void;
   onListeningChange?: (listening: boolean) => void;
+  advanced: boolean;
 }
 
 const LABEL_META: Record<SoundLabel, { text: string; bar: string; badge: string }> = {
@@ -59,7 +60,7 @@ const LABEL_META: Record<SoundLabel, { text: string; bar: string; badge: string 
   },
 };
 
-export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, onListeningChange }: LiveTrackerViewProps) {
+export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, onListeningChange, advanced }: LiveTrackerViewProps) {
   const engineRef = useRef<RespiraAudioEngine | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastCoughTriggerRef = useRef<number>(0);
@@ -351,28 +352,32 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Live Acoustic Monitor</h2>
+          <h2 className="text-2xl font-bold text-white tracking-tight">Live Cough Tracker</h2>
           <p className="text-sm text-slate-400 mt-0.5">
-            16 kHz normalized <strong>MediaPipe YAMNet</strong> ML + overlapping-hop peak pooling & burst fusion
+            {advanced ? (
+              <>16 kHz normalized <strong>MediaPipe YAMNet</strong> ML + overlapping-hop peak pooling & burst fusion</>
+            ) : (
+              'Listens for coughs on this phone and counts them. Audio never leaves your device.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
           {engineStatus === 'yamnet' && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-200 text-xs font-semibold">
-              <Cpu className="h-3.5 w-3.5" />
-              YAMNet ML Active
+              <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+              {advanced ? 'YAMNet ML Active' : 'Ready to listen'}
             </span>
           )}
           {engineStatus === 'loading' && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/35 text-indigo-200 text-xs font-semibold">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Loading YAMNet…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              {advanced ? 'Loading YAMNet…' : 'Loading…'}
             </span>
           )}
           {engineStatus === 'heuristic' && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs font-semibold">
-              <Cpu className="h-3.5 w-3.5" />
-              Offline Fallback
+              <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+              {advanced ? 'Offline Fallback' : 'Basic mode'}
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-medium">
@@ -383,13 +388,13 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
       </div>
 
       {statusNote && (
-        <div className="p-3 rounded-xl bg-slate-800/70 border border-slate-700 text-slate-300 text-xs">
+        <div role="status" className="p-3 rounded-xl bg-slate-800/70 border border-slate-700 text-slate-300 text-sm">
           {statusNote}
         </div>
       )}
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+        <div role="alert" className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
           {error}
         </div>
       )}
@@ -403,20 +408,26 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         >
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${activeMeta.badge}`}>
+              <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${activeMeta.badge}`}>
                 {isListening
-                  ? `${activeMeta.text} · ${Math.round(classification.confidence * 100)}%`
+                  ? advanced
+                    ? `${activeMeta.text} · ${Math.round(classification.confidence * 100)}%`
+                    : classification.label === 'cough'
+                    ? 'Listening — cough heard'
+                    : 'Listening…'
                   : engineStatus === 'loading'
-                  ? 'Initializing ML model…'
+                  ? 'Starting…'
                   : 'Microphone Off'}
               </span>
-              <span className="text-xs font-mono text-slate-400">
-                SNR: {classification.snr}× · {classification.centroidHz} Hz
-              </span>
+              {advanced && (
+                <span className="text-xs font-mono text-slate-400">
+                  SNR: {classification.snr}× · centroid {classification.centroidHz} Hz
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
               <span>{formatTimer(elapsedSec)}</span>
-              <span>
+              <span aria-live="polite">
                 Session: <strong className="text-white">{sessionCoughs}</strong> coughs /{' '}
                 <strong className="text-cyan-300">{sessionBouts}</strong> bouts
               </span>
@@ -425,6 +436,8 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
 
           <canvas
             ref={canvasRef}
+            role="img"
+            aria-label="Live microphone waveform"
             width={760}
             height={170}
             className="w-full h-44 rounded-xl border border-slate-800 bg-[#091120]"
@@ -469,13 +482,13 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   ? 'Stop Listening'
                   : 'Start Microphone'}
               </button>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-sm text-slate-500">
                 Tip: If coughing barely moves the meter above, raise <strong>Mic Boost</strong>.
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label className="text-[11px] text-slate-400">
+              <label className="text-sm text-slate-400">
                 <span className="flex items-center justify-between mb-1">
                   <span className="inline-flex items-center gap-1">
                     <Sliders className="h-3 w-3" /> Sensitivity (Threshold)
@@ -484,6 +497,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 </span>
                 <input
                   type="range"
+                  aria-label="Sensitivity threshold"
                   min={0.1}
                   max={0.8}
                   step={0.05}
@@ -493,13 +507,14 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 />
               </label>
 
-              <label className="text-[11px] text-slate-400">
+              <label className="text-sm text-slate-400">
                 <span className="flex items-center justify-between mb-1">
                   <span>Mic Boost</span>
                   <span className="text-cyan-300 font-mono">{micGain.toFixed(1)}×</span>
                 </span>
                 <input
                   type="range"
+                  aria-label="Microphone boost"
                   min={1}
                   max={4}
                   step={0.5}
@@ -509,13 +524,14 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 />
               </label>
 
-              <label className="text-[11px] text-slate-400">
+              <label className="text-sm text-slate-400">
                 <span className="flex items-center justify-between mb-1">
                   <span>Cooldown</span>
                   <span className="text-cyan-300 font-mono">{(cooldownMs / 1000).toFixed(1)}s</span>
                 </span>
                 <input
                   type="range"
+                  aria-label="Cooldown between coughs"
                   min={500}
                   max={3000}
                   step={250}
@@ -530,7 +546,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               <button
                 type="button"
                 onClick={() => registerCough(1, 'heuristic', false, true)}
-                className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
               >
                 Add cough manually
               </button>
@@ -538,7 +554,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 type="button"
                 onClick={undoLastCough}
                 disabled={!undoEventId}
-                className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Undo last cough
               </button>
@@ -547,7 +563,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 aria-pressed={burstAssist}
                 onClick={() => setBurstAssist((v) => !v)}
                 title="When on, a sharp burst plus a moderate ML score can log a cough below your sensitivity threshold."
-                className={`px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                className={`px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer ${
                   burstAssist
                     ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                     : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
@@ -561,12 +577,12 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
           {/* Respiratory Group Probability Bars */}
           <div className="pt-3 border-t border-slate-800 space-y-2.5">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5" /> Respiratory Sound Confidence
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" /> {advanced ? 'Respiratory Sound Confidence' : 'What the phone hears'}
             </h4>
             {(Object.keys(LABEL_META) as SoundLabel[]).map((key) => {
               const pct = Math.round(classification.probabilities[key] * 100);
               return (
-                <div key={key} className="grid grid-cols-12 items-center gap-3 text-xs">
+                <div key={key} className="grid grid-cols-12 items-center gap-3 text-sm">
                   <span className="col-span-4 sm:col-span-3 text-slate-300">{LABEL_META[key].text}</span>
                   <div className="col-span-6 sm:col-span-7 h-2.5 rounded-full bg-slate-800 overflow-hidden relative">
                     <div
@@ -581,23 +597,25 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                       />
                     )}
                   </div>
-                  <span className="col-span-2 text-right font-mono text-slate-400">{pct}%</span>
+                  <span className="col-span-2 text-right font-mono text-slate-400">
+                    {advanced ? `${pct}%` : ''}
+                  </span>
                 </div>
               );
             })}
           </div>
 
           {/* Raw YAMNet Top Predictions */}
-          {classification.engineMode === 'yamnet' && classification.topRawClasses.length > 0 && (
+          {advanced && classification.engineMode === 'yamnet' && classification.topRawClasses.length > 0 && (
             <div className="pt-3 border-t border-slate-800">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
                 Live Raw YAMNet AudioSet Output
               </h4>
               <div className="flex flex-wrap gap-2">
                 {classification.topRawClasses.map((pred, idx) => (
                   <span
                     key={`${pred.categoryName}-${idx}`}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-mono ${
                       pred.categoryName.toLowerCase().includes('cough')
                         ? 'bg-rose-500/20 border-rose-500/40 text-rose-200'
                         : 'bg-slate-800/80 border-slate-700 text-slate-200'
@@ -617,22 +635,23 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
           <h3 className="text-sm font-semibold text-white mb-3">Live Detection Log</h3>
           <div className="space-y-2 max-h-[30rem] overflow-y-auto pr-1 flex-1">
             {liveLog.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center leading-relaxed">
-                Click <strong>Start Microphone</strong> and cough 20–40 cm from the mic. Watch the white marker line on the <strong>Cough</strong> bar and the raw AudioSet tags update live!
+              <p className="text-sm text-slate-500 py-8 text-center leading-relaxed">
+                Tap <strong>Start Microphone</strong> and cough near the phone.
+                {advanced ? ' Watch the white marker line on the Cough bar and the raw AudioSet tags update live.' : ' Coughs you make will appear here.'}
               </p>
             ) : (
               liveLog.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-800"
+                  className="flex items-center justify-between text-sm px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-800"
                 >
                   <div>
                     <span className="text-slate-200 font-medium">{item.label}</span>
-                    <span className="block text-[10px] text-slate-500 font-mono">
-                      {item.time} · {item.engine}
+                    <span className="block text-xs text-slate-500 font-mono">
+                      {item.time}{advanced ? ` · ${item.engine}` : ''}
                     </span>
                   </div>
-                  <span className="font-mono text-cyan-300">{item.confidence}%</span>
+                  {advanced && <span className="font-mono text-cyan-300">{item.confidence}%</span>}
                 </div>
               ))
             )}
@@ -640,8 +659,12 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         </div>
       </div>
 
-      <p className="text-[11px] text-slate-500 leading-relaxed">
-        *Privacy & prototype note:* Audio is captured with echo cancellation disabled (so short cough bursts aren't suppressed), resampled to 16 kHz, normalized locally, and classified in WebAssembly with Google’s <strong>YAMNet</strong> model. Zero raw audio leaves your device.
+      <p className="text-sm text-slate-500 leading-relaxed">
+        {advanced ? (
+          <>*Privacy & prototype note:* Audio is captured with echo cancellation disabled (so short cough bursts aren't suppressed), resampled to 16 kHz, normalized locally, and classified in WebAssembly with Google’s <strong>YAMNet</strong> model. Zero raw audio leaves your device.</>
+        ) : (
+          'Privacy: audio is analyzed on this phone only and is never recorded or uploaded. Cough counting has not been validated against hand-counted coughs yet.'
+        )}
       </p>
     </div>
   );
