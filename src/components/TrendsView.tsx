@@ -169,7 +169,7 @@ export function TrendsView({
       <CityChoiceList choices={cityChoices} onSelect={onSelectCity} onDismiss={onDismissCityChoices} />
 
       {/* Tracking coverage */}
-      <div className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+      <div className="p-4 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
         <span className="text-xs font-medium uppercase tracking-wider text-slate-400 shrink-0">
           Tracking Coverage
         </span>
@@ -207,7 +207,7 @@ export function TrendsView({
       </div>
 
       {/* 30-Day Bouts + PM2.5 Overlay */}
-      <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
+      <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
           <div className="flex items-center gap-2">
             <CloudFog className="h-4 w-4 text-cyan-400" />
@@ -304,7 +304,7 @@ export function TrendsView({
 
       {/* Hourly + Weekly Split */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
+        <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">Hourly Coughs (Today)</h3>
           <p className="text-sm text-slate-400 mb-4">
             Coughs counted in each hour of today.
@@ -342,7 +342,7 @@ export function TrendsView({
           </p>
         </div>
 
-        <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800">
+        <div className="p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800">
           <h3 className="text-base font-semibold text-white mb-1">
             Past 7 Days (Daytime vs. Nighttime)
           </h3>

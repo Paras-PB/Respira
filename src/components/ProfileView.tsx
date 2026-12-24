@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, UserRound } from 'lucide-react';
 import type { PatientProfile } from '../types';
+import { NeuInput, NeuLabel } from './neu';
 
 interface ProfileViewProps {
   profile: PatientProfile;
@@ -35,7 +36,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
   };
 
   const inputClass =
-    'w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400';
+    'neu-inset-sm w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400';
   const labelClass = 'block text-sm font-medium text-white mb-2';
 
   return (
@@ -56,11 +57,11 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
       <form
         onSubmit={handleSubmit}
-        className="max-w-2xl p-6 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5"
+        className="max-w-2xl p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5"
       >
         <div>
-          <label htmlFor="profile-name" className={labelClass}>Name</label>
-          <input
+          <NeuLabel htmlFor="profile-name" className={labelClass}>Name</NeuLabel>
+          <NeuInput
             id="profile-name"
             type="text"
             value={name}
@@ -73,8 +74,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="profile-age" className={labelClass}>Age</label>
-            <input
+            <NeuLabel htmlFor="profile-age" className={labelClass}>Age</NeuLabel>
+            <NeuInput
               id="profile-age"
               type="number"
               min={1}
@@ -86,8 +87,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             />
           </div>
           <div>
-            <label htmlFor="profile-city" className={labelClass}>City (for air quality)</label>
-            <input
+            <NeuLabel htmlFor="profile-city" className={labelClass}>City (for air quality)</NeuLabel>
+            <NeuInput
               id="profile-city"
               type="text"
               value={city}
@@ -100,8 +101,8 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
         </div>
 
         <div>
-          <label htmlFor="profile-condition" className={labelClass}>Condition / focus</label>
-          <input
+          <NeuLabel htmlFor="profile-condition" className={labelClass}>Condition / focus</NeuLabel>
+          <NeuInput
             id="profile-condition"
             type="text"
             value={condition}
@@ -113,7 +114,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="profile-sleep-start" className={labelClass}>Sleep starts at</label>
+            <NeuLabel htmlFor="profile-sleep-start" className={labelClass}>Sleep starts at</NeuLabel>
             <select
               id="profile-sleep-start"
               value={sleepStartHour}
@@ -126,7 +127,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
             </select>
           </div>
           <div>
-            <label htmlFor="profile-sleep-end" className={labelClass}>Sleep ends at</label>
+            <NeuLabel htmlFor="profile-sleep-end" className={labelClass}>Sleep ends at</NeuLabel>
             <select
               id="profile-sleep-end"
               value={sleepEndHour}

@@ -590,7 +590,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Main SCG + GCG Panel */}
-        <div className="xl:col-span-2 p-6 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5">
+        <div className="xl:col-span-2 p-6 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-5">
           {/* Placement Guide + Duration Selector */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
             <div className="flex items-start gap-3">
@@ -658,7 +658,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 {Math.min(targetSec, Math.round(estimate.elapsedSec))}s / {targetSec}s
               </span>
             </div>
-            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-2 neu-progress rounded-full bg-slate-800">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-400 transition-all duration-200"
                 style={{ width: `${progressPct}%` }}
@@ -902,7 +902,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
         </div>
 
         {/* Saved SCG History + CSV Export */}
-        <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
+        <div className="p-5 neu-raised rounded-2xl bg-slate-900/75 border border-slate-800 space-y-3 h-fit">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-white">{advanced ? 'Saved SCG History' : 'Saved Scans'}</h3>
             {vitals.length > 0 && (
