@@ -8,6 +8,11 @@
       background: #fafafa;
     }
   }
+  @media (prefers-color-scheme: dark) {
+    html {
+      background: #000000;
+    }
+  }
 
   * {
     border-color: var(--border);
@@ -34,7 +39,7 @@
 
 
 /*
- * Haulix-style restyle: neutral near-black surfaces. Views were built
+ * Haulix-style restyle: pure-black surfaces (page #000, cards #111, inner panels #1a1a1a). Views were built
  * with slate palette classes, so dark mode remaps slate to neutral
  * grays (no blue tint) and light mode mirrors it below. Cyan stays as
  * a data/chart accent only; lime is the primary accent via tokens.
@@ -48,10 +53,10 @@
   --color-slate-400: #a8a8ad;
   --color-slate-500: #929297;
   --color-slate-600: #838388;
-  --color-slate-700: #2c2c2e;
-  --color-slate-800: #232325;
-  --color-slate-900: #171717;
-  --color-slate-950: #0a0a0b;
+  --color-slate-700: #262626;
+  --color-slate-800: #1a1a1a;
+  --color-slate-900: #111111;
+  --color-slate-950: #000000;
 }
 
 /* Pill buttons everywhere (reference style), whatever radius class a
@@ -255,24 +260,24 @@
  */
 :root {
   --radius: 1rem;
-  --background: #0a0a0b;
+  --background: #000000;
   --foreground: #fafafa;
-  --card: #171717;
+  --card: #111111;
   --card-foreground: #fafafa;
-  --popover: #1c1c1e;
+  --popover: #1a1a1a;
   --popover-foreground: #fafafa;
   --primary: #d9f99d;
-  --primary-foreground: #0a0a0b;
-  --secondary: #262626;
+  --primary-foreground: #000000;
+  --secondary: #1a1a1a;
   --secondary-foreground: #fafafa;
-  --muted: #1c1c1e;
+  --muted: #1a1a1a;
   --muted-foreground: #a8a8ad;
   --accent: #262626;
   --accent-foreground: #fafafa;
   --destructive: #e11d48;
   --destructive-foreground: #ffffff;
   --border: rgba(255, 255, 255, 0.08);
-  --input: #2e2e30;
+  --input: #262626;
   --ring: #bef264;
 }
 :root[data-theme='light'] {

@@ -174,7 +174,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
     if (!ctx) return;
 
     const { width, height } = canvas;
-    ctx.fillStyle = isCough ? '#1f0d16' : '#091120';
+    ctx.fillStyle = isCough ? '#1f0d16' : '#050505';
     ctx.fillRect(0, 0, width, height);
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
@@ -446,7 +446,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
             aria-label="Live microphone waveform"
             width={760}
             height={170}
-            className="w-full h-44 rounded-xl border border-slate-800 bg-[#091120]"
+            className="w-full h-44 rounded-xl border border-slate-800 bg-[#050505]"
           />
 
           {/* Live Mic Volume Meter */}

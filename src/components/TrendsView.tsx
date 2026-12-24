@@ -97,7 +97,7 @@ export function TrendsView({
   const chart =
     theme === 'light'
       ? { grid: '#e4e4e7', tick: '#52525b', tooltipBg: '#ffffff', tooltipBorder: '#d4d4d8' }
-      : { grid: '#262626', tick: '#a8a8ad', tooltipBg: '#1c1c1e', tooltipBorder: '#2e2e30' };
+      : { grid: '#262626', tick: '#a8a8ad', tooltipBg: '#1a1a1a', tooltipBorder: '#262626' };
 
   const applyCity = (e: React.FormEvent) => {
     e.preventDefault();

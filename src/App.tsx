@@ -96,7 +96,7 @@ export default function App() {
     document.documentElement.style.colorScheme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'light' ? '#fafafa' : '#0a0a0b');
+      ?.setAttribute('content', theme === 'light' ? '#fafafa' : '#000000');
     saveTheme(theme);
   }, [theme]);
 
