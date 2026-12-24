@@ -141,7 +141,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
           </div>
         </div>
 
-        <Button type="submit" size="lg" className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110">
+        <Button type="submit" size="lg" className="w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold  hover:bg-primary/85">
           <UserRound className="h-4 w-4" />
           Save Profile
         </Button>

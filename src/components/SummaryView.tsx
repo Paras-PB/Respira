@@ -1,8 +1,11 @@
 import { Button } from '@/components/ui/button';
 import { useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
+  BarChart3,
+  Clock3,
   CloudFog,
   LocateFixed,
   Mic,
@@ -155,7 +158,7 @@ export function SummaryView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
             {hasProfile(profile) ? `Good to see you, ${profile.name.split(' ')[0]}` : 'Welcome to Respira'}
           </h2>
           <p className="mt-1 text-sm text-slate-400">
@@ -169,7 +172,7 @@ export function SummaryView({
         <div className="flex items-center gap-2.5">
           <Button variant="outline"
             onClick={() => onNavigate('tracker')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/25 hover:brightness-110 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold  hover:bg-primary/85 transition cursor-pointer"
           >
             <Mic className="h-4 w-4" />
             Start Live Tracking
@@ -210,10 +213,40 @@ export function SummaryView({
         </div>
       </div>
 
+      {/* Stat chips */}
+      <div className="flex flex-wrap gap-2" aria-label="Key stats">
+        {[
+          { icon: Activity, label: 'Coughs today', value: String(todayCount) },
+          { icon: BarChart3, label: '7-day avg', value: `${weekAvgPerDay}/day` },
+          {
+            icon: CloudFog,
+            label: 'Air quality',
+            value: latestAqi?.usAqi != null ? `AQI ${latestAqi.usAqi}` : 'No data',
+          },
+          {
+            icon: Clock3,
+            label: 'Tracked',
+            value:
+              tracking.totalDurationSec > 0
+                ? formatTrackedDuration(tracking.totalDurationSec)
+                : 'Not yet',
+          },
+        ].map(({ icon: Icon, label, value }) => (
+          <span
+            key={label}
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-secondary/60 px-3.5 text-sm text-slate-400"
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+            <strong className="font-semibold text-white">{value}</strong>
+          </span>
+        ))}
+      </div>
+
       {showOnboarding && (
         <section
           aria-label="Getting started"
-          className="p-5 sm:p-6 rounded-2xl bg-cyan-500/10 border border-cyan-500/35 space-y-4"
+          className="p-5 sm:p-6 rounded-3xl bg-cyan-500/10 border border-cyan-500/35 space-y-4"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -263,7 +296,7 @@ export function SummaryView({
               <Button variant="outline"
                 type="button"
                 onClick={() => onNavigate('tracker')}
-                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:brightness-110 cursor-pointer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/85 cursor-pointer"
               >
                 <Mic className="h-4 w-4" aria-hidden="true" />
                 Start tracking
@@ -281,7 +314,7 @@ export function SummaryView({
       )}
 
       {showClearConfirm && (
-        <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/40 space-y-3" role="alertdialog" aria-label="Confirm delete all data">
+        <div className="p-5 rounded-3xl bg-rose-500/10 border border-rose-500/40 space-y-3" role="alertdialog" aria-label="Confirm delete all data">
           <p className="text-sm font-semibold text-white">Delete all readings? This cannot be undone.</p>
           <p className="text-sm text-slate-300">
             All cough events, tracking sessions, check-ins, air-quality history and vitals scans on this device will be deleted. Your profile is kept.
@@ -310,13 +343,13 @@ export function SummaryView({
       )}
 
       {importError && (
-        <div role="alert" className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">
+        <div role="alert" className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">
           {importError}
         </div>
       )}
 
       {pendingImport && (
-        <div className="p-5 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 space-y-3" role="alertdialog" aria-label="Confirm import backup">
+        <div className="p-5 rounded-3xl bg-cyan-500/10 border border-cyan-500/40 space-y-3" role="alertdialog" aria-label="Confirm import backup">
           <p className="text-sm font-semibold text-white">Replace current data with this backup?</p>
           <p className="text-sm text-slate-300">
             The backup contains {pendingImport.events.length} cough events,{' '}
@@ -350,10 +383,10 @@ export function SummaryView({
             <div
               key={alert.id}
               role="alert"
-              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border ${
+              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl border border-l-4 ${
                 alert.severity === 'critical'
-                  ? 'bg-rose-500/10 border-rose-500/35'
-                  : 'bg-amber-500/10 border-amber-500/30'
+                  ? 'bg-rose-500/10 border-rose-500/35 border-l-rose-400'
+                  : 'bg-amber-500/10 border-amber-500/30 border-l-amber-400'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -363,7 +396,18 @@ export function SummaryView({
                   }`}
                 />
                 <div>
-                  <p className="text-sm font-semibold text-white">{alert.title}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
+                    {alert.title}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        alert.severity === 'critical'
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {alert.severity === 'critical' ? 'Critical' : 'Warning'}
+                    </span>
+                  </p>
                   <p className="text-sm text-slate-300 mt-0.5">{alert.detail}</p>
                   <p className="text-sm text-slate-400 mt-1">{alert.recommendation}</p>
                 </div>

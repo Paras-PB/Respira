@@ -16,7 +16,6 @@ import type { NavTab } from '../types';
 import type { Theme } from '../lib/preferences';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -42,15 +41,16 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; shortLabel: string; icon: ty
   { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: UserRound },
 ];
 
-function PreferenceToggles({
+const PRIVACY_TEXT =
+  'Audio is analyzed on this device and discarded. Location is used only when you tap GPS, and is sent to Open-Meteo and BigDataCloud for air quality.';
+
+/** Compact pill toggles for the mobile top bar. */
+function CompactToggles({
   theme,
   onToggleTheme,
   advanced,
   onToggleAdvanced,
-  compact = false,
-}: Pick<SidebarProps, 'theme' | 'onToggleTheme' | 'advanced' | 'onToggleAdvanced'> & {
-  compact?: boolean;
-}) {
+}: Pick<SidebarProps, 'theme' | 'onToggleTheme' | 'advanced' | 'onToggleAdvanced'>) {
   return (
     <>
       <Button
@@ -61,33 +61,24 @@ function PreferenceToggles({
         aria-pressed={theme === 'light'}
         aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
         title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-        className={
-          compact
-            ? 'gap-1.5 px-2.5 rounded-full text-xs font-semibold border-slate-700 text-slate-300 hover:bg-slate-800/60'
-            : 'w-full justify-start px-3.5 rounded-xl text-sm font-medium border-slate-700 text-slate-300 hover:bg-slate-800/60'
-        }
+        className="gap-1.5 px-3 rounded-full text-xs font-semibold text-slate-300"
       >
         {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        {compact ? (theme === 'light' ? 'Dark' : 'Light') : theme === 'light' ? 'Dark mode' : 'Light mode'}
+        {theme === 'light' ? 'Dark' : 'Light'}
       </Button>
       <div
         title="Show technical details like SNR, FFT and raw model output"
-        className={
-          compact
-            ? 'inline-flex min-h-10 items-center gap-2 px-2.5 rounded-full border border-slate-700 text-xs font-semibold text-slate-300'
-            : 'flex min-h-10 w-full items-center justify-between px-3.5 rounded-xl border border-slate-700 text-sm font-medium text-slate-300'
-        }
+        className="inline-flex min-h-10 items-center gap-2 px-3 rounded-full border border-border bg-secondary/60 text-xs font-semibold text-slate-300"
       >
         <Label
-          htmlFor={compact ? 'advanced-details-compact' : 'advanced-details'}
-          className="inline-flex cursor-pointer items-center gap-2 text-inherit"
+          htmlFor="advanced-details-compact"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-inherit"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-          {compact ? 'Advanced' : 'Advanced details'}
-          {!compact && <span className="text-xs">{advanced ? 'On' : 'Off'}</span>}
+          Advanced
         </Label>
         <Switch
-          id={compact ? 'advanced-details-compact' : 'advanced-details'}
+          id="advanced-details-compact"
           checked={advanced}
           onCheckedChange={onToggleAdvanced}
           aria-label="Show advanced technical details"
@@ -100,20 +91,18 @@ function PreferenceToggles({
 export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme, onToggleTheme, advanced, onToggleAdvanced }: SidebarProps) {
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-800/80 bg-slate-900/70 backdrop-blur-xl">
-        <div className="flex items-center gap-3 px-6 py-5 border-b border-slate-800/80">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950 shadow-lg shadow-cyan-500/20">
-            <Wind className="h-5 w-5 stroke-[2.4]" />
+      {/* Desktop icon rail (labels kept under icons — patients, not fleet managers) */}
+      <aside className="no-print hidden lg:flex lg:w-28 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto border-r border-border bg-slate-900/70 backdrop-blur-xl">
+        <div className="flex flex-col items-center gap-1.5 px-2 pt-5 pb-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Wind className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
           </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">Respira</h1>
-            <p className="text-xs text-slate-400">Respiratory Intelligence</p>
-          </div>
+          <h1 className="text-sm font-bold tracking-tight text-white">Respira</h1>
+          <p className="text-xs text-slate-400 text-center leading-tight">Respiratory Intelligence</p>
         </div>
 
-        <nav aria-label="Main" className="flex-1 px-3 py-5 space-y-1.5">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        <nav aria-label="Main" className="flex flex-col items-center gap-1 px-2 py-3">
+          {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <Button
@@ -123,61 +112,103 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
                 onClick={() => onSelect(id)}
                 aria-current={active ? 'page' : undefined}
                 aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
-                className={`w-full justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                  active
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
-                }`}
+                title={label}
+                className="relative h-auto w-full flex-col items-center justify-center gap-1 px-1 py-2 rounded-3xl cursor-pointer hover:bg-transparent"
               >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4" />
-                  {label}
+                <span
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+                    active
+                      ? 'bg-slate-100 text-slate-950 border-slate-100'
+                      : 'bg-secondary/70 text-slate-300 border-border'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span
+                  className={`text-xs leading-tight text-center ${
+                    active ? 'font-bold text-white' : 'font-medium text-slate-400'
+                  }`}
+                >
+                  {shortLabel}
                 </span>
                 {id === 'summary' && alertCount > 0 && (
-                  <Badge variant="outline" className="px-2 py-0.5 bg-rose-500/20 text-rose-300 border-rose-500/30">
+                  <Badge
+                    variant="outline"
+                    aria-hidden="true"
+                    className="absolute top-1 right-3 px-1.5 py-0 bg-rose-500/20 text-rose-300 border-rose-500/30"
+                  >
                     {alertCount}
                   </Badge>
                 )}
                 {id === 'tracker' && isTrackingLive && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
+                  <span aria-hidden="true" className="absolute top-1.5 right-4 h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
                 )}
               </Button>
             );
           })}
         </nav>
 
-        <Separator className="mx-3 w-auto bg-slate-800/80" />
-        <div className="px-3 pt-3 pb-2 space-y-1.5">
-          <PreferenceToggles
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-            advanced={advanced}
-            onToggleAdvanced={onToggleAdvanced}
-          />
-        </div>
-
-        <Card className="p-4 m-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
-          <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
-            <ShieldCheck className="h-4 w-4" />
-            On-Device Privacy
+        <div className="mt-auto px-2 pb-4 space-y-3">
+          <Separator className="bg-border" />
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onToggleTheme}
+              aria-pressed={theme === 'light'}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="h-auto flex-col items-center gap-1 px-1 py-1.5 rounded-3xl cursor-pointer hover:bg-transparent"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary/70 border border-border text-slate-300">
+                {theme === 'light' ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
+              </span>
+              <span className="text-xs font-medium text-slate-400">
+                {theme === 'light' ? 'Dark mode' : 'Light mode'}
+              </span>
+            </Button>
+            <div
+              title="Show technical details like SNR, FFT and raw model output"
+              className="flex flex-col items-center gap-1.5 py-1.5"
+            >
+              <Label
+                htmlFor="advanced-details"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-400"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                Advanced {advanced ? 'On' : 'Off'}
+              </Label>
+              <Switch
+                id="advanced-details"
+                checked={advanced}
+                onCheckedChange={onToggleAdvanced}
+                aria-label="Show advanced technical details"
+              />
+            </div>
           </div>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-            Audio is analyzed on this device and discarded. Location is used only when you tap GPS, and is sent to Open-Meteo and BigDataCloud for air quality.
-          </p>
-        </Card>
+          <div
+            title={PRIVACY_TEXT}
+            className="rounded-3xl border border-border bg-secondary/50 p-3 text-center"
+          >
+            <div className="flex items-center justify-center gap-1.5 text-emerald-400 text-xs font-semibold">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              On-Device Privacy
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{PRIVACY_TEXT}</p>
+          </div>
+        </div>
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-slate-900/90 backdrop-blur-lg border-b border-slate-800">
+      <header className="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-slate-900/90 backdrop-blur-lg border-b border-border">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950">
-            <Wind className="h-4 w-4 stroke-[2.4]" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Wind className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
           </div>
           <span className="font-bold text-white tracking-tight">Respira</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <PreferenceToggles
-            compact
+          <CompactToggles
             theme={theme}
             onToggleTheme={onToggleTheme}
             advanced={advanced}
@@ -186,33 +217,40 @@ export function Sidebar({ activeTab, onSelect, alertCount, isTrackingLive, theme
         </div>
       </header>
 
-      {/* Mobile Bottom Nav */}
-      <nav aria-label="Main" className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-7 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 px-0.5 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
-        {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
-          const active = activeTab === id;
-          return (
-            <Button
-              key={id}
-              type="button"
-              variant="ghost"
-              onClick={() => onSelect(id)}
-              aria-current={active ? 'page' : undefined}
-              aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
-              className={`relative h-auto flex-col items-center justify-center gap-0.5 py-1.5 px-0 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                active ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 border border-transparent'
-              }`}
-            >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span className="truncate max-w-full">{shortLabel}</span>
-              {id === 'tracker' && isTrackingLive && (
-                <span aria-hidden="true" className="absolute top-1 right-2 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              )}
-              {id === 'summary' && alertCount > 0 && (
-                <span aria-hidden="true" className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-rose-400" />
-              )}
-            </Button>
-          );
-        })}
+      {/* Mobile Bottom Nav — floating pill */}
+      <nav
+        aria-label="Main"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="grid grid-cols-7 rounded-full border border-border bg-slate-900/95 backdrop-blur-xl px-1 py-1.5 shadow-lg">
+          {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <Button
+                key={id}
+                type="button"
+                variant="ghost"
+                onClick={() => onSelect(id)}
+                aria-current={active ? 'page' : undefined}
+                aria-label={id === 'summary' && alertCount > 0 ? `${label}, ${alertCount} alerts` : label}
+                className={`relative h-auto flex-col items-center justify-center gap-0.5 py-1.5 px-0 rounded-full text-xs transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-slate-100 text-slate-950 font-bold hover:bg-slate-100 hover:text-slate-950'
+                    : 'text-slate-400 font-medium hover:bg-secondary/70'
+                }`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="truncate max-w-full">{shortLabel}</span>
+                {id === 'tracker' && isTrackingLive && (
+                  <span aria-hidden="true" className="absolute top-1 right-2 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                )}
+                {id === 'summary' && alertCount > 0 && (
+                  <span aria-hidden="true" className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-rose-400" />
+                )}
+              </Button>
+            );
+          })}
+        </div>
       </nav>
     </>
   );

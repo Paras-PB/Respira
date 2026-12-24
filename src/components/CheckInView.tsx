@@ -137,7 +137,7 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
                     onClick={() => toggleTrigger(t)}
                     className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition cursor-pointer ${
                       selected
-                        ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                        ? 'bg-primary/15 border-primary/50 text-primary'
                         : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800'
                     }`}
                   >
@@ -172,11 +172,11 @@ export function CheckInView({ checkIns, onAddCheckIn, onDeleteCheckIn }: CheckIn
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., Woke up twice after evening walk in heavy traffic..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-3xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-lime-300"
             />
           </div>
 
-          <Button type="submit" size="lg" disabled={!allAnswered} className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 disabled:opacity-40">
+          <Button type="submit" size="lg" disabled={!allAnswered} className="w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold  hover:bg-primary/85 disabled:opacity-40">
             <ClipboardCheck className="h-4 w-4" />
             {allAnswered ? 'Save Check-In' : 'Answer all 4 questions to save'}
           </Button>
@@ -279,7 +279,7 @@ function ScoreSelector({
               onClick={() => onChange(item.value)}
               className={`py-2.5 px-1.5 rounded-xl border text-center transition cursor-pointer ${
                 active
-                  ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+                  ? 'bg-primary/15 border-primary/60 text-primary'
                   : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               }`}
             >

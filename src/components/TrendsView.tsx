@@ -96,8 +96,8 @@ export function TrendsView({
   // Recharts takes literal colours, so pick them per theme.
   const chart =
     theme === 'light'
-      ? { grid: '#e2e8f0', tick: '#475569', tooltipBg: '#ffffff', tooltipBorder: '#cbd5e1' }
-      : { grid: '#1e293b', tick: '#94a3b8', tooltipBg: '#0f172a', tooltipBorder: '#334155' };
+      ? { grid: '#e4e4e7', tick: '#52525b', tooltipBg: '#ffffff', tooltipBorder: '#d4d4d8' }
+      : { grid: '#262626', tick: '#a8a8ad', tooltipBg: '#1c1c1e', tooltipBorder: '#2e2e30' };
 
   const applyCity = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,7 +146,7 @@ export function TrendsView({
             value={cityInput}
             onChange={(e) => setCityInput(e.target.value)}
             placeholder="Or enter city name..."
-            className="w-44 sm:w-52 min-h-10 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
+            className="w-44 sm:w-52 min-h-10 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-lime-300"
           />
           <Button variant="outline"
             type="submit"
@@ -193,7 +193,7 @@ export function TrendsView({
       </Card>
 
       {/* Insight Banner */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 border border-cyan-500/25 flex items-start gap-3">
+      <div className="p-4 rounded-3xl bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 border border-cyan-500/25 flex items-start gap-3">
         <Sparkles className="h-5 w-5 text-cyan-300 shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
@@ -254,7 +254,7 @@ export function TrendsView({
                 dataKey="bouts"
                 name="Cough Bouts"
                 fill="#22d3ee"
-                radius={[4, 4, 0, 0]}
+                radius={[6, 6, 0, 0]}
               />
               <Line
                 yAxisId="right"
@@ -328,13 +328,13 @@ export function TrendsView({
                 <YAxis tick={{ fill: chart.tick, fontSize: 12 }} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
+                    backgroundColor: chart.tooltipBg,
+                    borderColor: chart.tooltipBorder,
                     borderRadius: '12px',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="coughs" name="Coughs" fill="#818cf8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="coughs" name="Coughs" fill="#a78bfa" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -370,8 +370,8 @@ export function TrendsView({
                 <YAxis tick={{ fill: chart.tick, fontSize: 12 }} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
+                    backgroundColor: chart.tooltipBg,
+                    borderColor: chart.tooltipBorder,
                     borderRadius: '12px',
                     fontSize: '12px',
                   }}
@@ -380,7 +380,7 @@ export function TrendsView({
                   dataKey="daytimeCoughs"
                   stackId="a"
                   name="Daytime Coughs"
-                  fill="#38bdf8"
+                  fill="#22d3ee"
                   radius={[0, 0, 0, 0]}
                 />
                 <Bar
@@ -388,7 +388,7 @@ export function TrendsView({
                   stackId="a"
                   name="Nighttime Coughs"
                   fill="#a78bfa"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
