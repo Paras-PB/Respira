@@ -1,291 +1,64 @@
-import { Button } from '@/components/ui/button';
-import { useMemo } from 'react';
-import { Download, Printer, Wind } from 'lucide-react';
-import {
-  buildPeriodReports,
-  computeFlareRisk,
-  detectRedFlags,
-  formatTrackedDuration,
-  getDailySeries,
-  getTrackingStats,
-  pm25BoutCorrelation,
-} from '../lib/analytics';
-import { formatSleepWindow, hasProfile } from '../lib/seedData';
-import type {
-  CheckInEntry,
-  CoughEvent,
-  DailyAirQuality,
-  PatientProfile,
-  TrackingSession,
-  VitalsReading,
-} from '../types';
+import { Download, Printer } from 'lucide-react';
+import { buildPeriodReports, dayStart, formatTrackedDuration as duration, toLocalDateKey, type Day } from '../lib/analytics';
+import type { RespiraState } from '../lib/storage';
+import { formatSleepWindow } from '../lib/seedData';
 
-interface ReportViewProps {
-  events: CoughEvent[];
-  checkIns: CheckInEntry[];
-  airQuality: DailyAirQuality[];
-  vitals: VitalsReading[];
-  sessions: TrackingSession[];
-  profile: PatientProfile;
+function csvCell(value:unknown) {
+  const s=String(value??'');
+  return '"'+(/^[\s]*[=+@-]/.test(s) && typeof value==='string'?"'":'')+s.replaceAll('"','""')+'"';
 }
-
-export function ReportView({ events, checkIns, airQuality, vitals, sessions, profile }: ReportViewProps) {
-  // Memoized analytics: each scans the full event history.
-  const reports = useMemo(() => buildPeriodReports(events, profile), [events, profile]);
-  const flareRisk = useMemo(
-    () => computeFlareRisk(events, airQuality, checkIns, profile, new Date(), vitals),
-    [events, airQuality, checkIns, profile, vitals]
-  );
-  const alerts = useMemo(
-    () => detectRedFlags(events, airQuality, checkIns, profile, new Date(), vitals),
-    [events, airQuality, checkIns, profile, vitals]
-  );
-  const tracking = useMemo(() => getTrackingStats(events, sessions), [events, sessions]);
-  const latestCheckIn = [...checkIns].sort((a, b) => b.timestamp - a.timestamp)[0];
-  const latestVitals = [...vitals].sort((a, b) => b.timestamp - a.timestamp)[0];
-
-  const monthly = useMemo(() => {
-    const aqiMap = new Map(airQuality.map((a) => [a.dateKey, a]));
-    return getDailySeries(events, aqiMap, 30, profile);
-  }, [events, airQuality, profile]);
-  const { correlation: corr, pairedDays } = pm25BoutCorrelation(monthly);
-  const paired = { length: pairedDays };
-
-  // Tally triggers across check-ins
-  const triggerCounts = new Map<string, number>();
-  for (const ci of checkIns) {
-    for (const tr of ci.triggers) {
-      triggerCounts.set(tr, (triggerCounts.get(tr) ?? 0) + 1);
+export function ReportView({data,days,now,demo}:{data:RespiraState;days:Day[];now:Date;demo:boolean}) {
+  const {profile,events,sessions,checkIns,vitals}=data;
+  const reports=buildPeriodReports(events,profile,now,sessions);
+  const from=+dayStart(now,-29);
+  const recent=<T extends {timestamp:number},>(list:T[])=>list.filter(e=>e.timestamp>=from && e.timestamp<=+now).sort((a,b)=>b.timestamp-a.timestamp);
+  const check=recent(checkIns)[0];
+  const scans=recent(vitals);
+  const scan=scans[0];
+  const covered=days.filter(d=>d.trackedSec>0).length;
+  const manual=recent(events).filter(e=>e.source==='manual' && e.label==='cough').length;
+  function exportCsv() {
+    const rows:unknown[][]=[['date','coughs_logged','bouts_started','manual','sleep_window_coughs','tracked_seconds','tracked_coughs','tracked_bouts','pm25_ug_m3','us_aqi','air_source','city','experimental_hr_bpm','breaths_min','rmssd_ms','sdnn_ms','analysis_seconds','quality_pct']];
+    for (const d of days) {
+      const v=scans.find(s=>toLocalDateKey(s.timestamp)===d.dateKey);
+      const added=events.filter(e=>e.label==='cough' && e.source==='manual' && e.timestamp<=+now && toLocalDateKey(e.timestamp)===d.dateKey).length;
+      rows.push([d.dateKey,d.coughs|| (d.trackedSec?0:null),d.bouts|| (d.trackedSec?0:null),added,d.nighttimeCoughs,d.trackedSec,
+        d.trackedSec?d.trackedCoughs:null,d.trackedSec?d.trackedBouts:null,d.pm25,d.usAqi,d.source,d.city,
+        v?.heartRateBpm,v?.breathingRateRpm,v?.hrvRmssdMs,v?.sdnnMs,v?.analysisSec,v?.signalQualityPct]);
     }
-  }
-  const topTriggers = [...triggerCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4);
-
-  const exportCsv = () => {
-    const header = 'date,coughs,bouts,nighttime_coughs,pm25,us_aqi\n';
-    const rows = monthly
-      .map(
-        (d) =>
-          `${d.dateKey},${d.coughs},${d.bouts},${d.nighttimeCoughs},${d.pm25 ?? ''},${d.usAqi ?? ''}`
-      )
-      .join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `respira-30day-summary.csv`;
+    const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv'}));
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='respira-30-days.csv';
     a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const generatedDate = new Date().toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  return (
-    <div className="space-y-6">
-      {/* Action Bar */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">
-            1-Page Clinician Visit Brief
-          </h2>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Print-optimized SOAP-style summary built for a 30-second doctor review
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <Button variant="outline"
-            onClick={exportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-medium hover:bg-slate-700 transition cursor-pointer"
-          >
-            <Download className="h-4 w-4" />
-            Export CSV
-          </Button>
-          <Button variant="outline"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/85 transition cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            Print / Save PDF
-          </Button>
-        </div>
-      </div>
-
-      {/* Printable Clinical Sheet */}
-      <article className="print-sheet bg-white text-slate-900 rounded-2xl p-6 sm:p-8 shadow-xl border border-slate-200 space-y-6 max-w-4xl">
-        {/* Letterhead */}
-        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b-2 border-slate-900">
-          <div>
-            <div className="flex items-center gap-2 text-cyan-700">
-              <Wind className="h-5 w-5 stroke-[2.5]" />
-              <span className="text-sm font-bold tracking-wider uppercase">Respira Clinical Brief</span>
-            </div>
-            <h1 className="text-2xl font-bold mt-1 text-slate-900">
-              {hasProfile(profile) ? profile.name : 'Profile not set'}
-            </h1>
-            <p className="text-xs text-slate-600 mt-0.5">
-              {hasProfile(profile)
-                ? `${profile.age > 0 ? `Age ${profile.age} · ` : ''}Primary Focus: ${profile.condition || 'Not set'} · Location: ${profile.city || 'Not set'}`
-                : 'Add name and age on the Profile tab before sharing this brief.'}
-            </p>
-          </div>
-          <div className="sm:text-right text-xs text-slate-600 space-y-0.5">
-            <p className="font-semibold text-slate-900">Generated {generatedDate}</p>
-            <p>Sleep window: {formatSleepWindow(profile)}</p>
-            <p>Source: On-device audio screening (local only)</p>
-          </div>
-        </header>
-
-        {/* Period Comparison Cards */}
-        <section>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-            O — Objective Cough Metrics
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {[reports.daily, reports.weekly, reports.monthly].map((r) => (
-              <div
-                key={r.title}
-                className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1"
-              >
-                <p className="text-xs font-semibold text-slate-500 uppercase">{r.title}</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {r.currentCount}{' '}
-                  <span className="text-xs font-normal text-slate-500">
-                    coughs ({r.currentBouts} bouts)
-                  </span>
-                </p>
-                <p
-                  className={`text-xs font-semibold ${
-                    r.percentageChange > 0 ? 'text-orange-600' : 'text-emerald-700'
-                  }`}
-                >
-                  {r.percentageChange > 0 ? `↑ +${r.percentageChange}%` : `↓ ${r.percentageChange}%`}{' '}
-                  vs prior period ({r.previousCount})
-                </p>
-                <p className="text-xs text-slate-600">
-                  Peak: <strong>{r.peakWindow}</strong>
-                </p>
-                <p className="text-xs text-slate-600">
-                  Nocturnal share: <strong>{r.nighttimeSharePct}%</strong>
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-slate-600">
-            <strong>Tracking coverage:</strong>{' '}
-            {tracking.totalDurationSec > 0
-              ? `${formatTrackedDuration(tracking.totalDurationSec)} of live tracking across ${tracking.sessionCount} ${tracking.sessionCount === 1 ? 'session' : 'sessions'} · ${tracking.coughsDuringTracking} coughs recorded while tracking · ${tracking.coughsPerTrackedHour} coughs per tracked hour. Counts outside tracked time are not included in the rate.`
-              : 'No tracking time recorded yet, so cough counts above have no per-hour rate. Run live tracking sessions to measure one.'}
-          </p>
-        </section>
-
-        {/* Subjective + Assessment */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              S — Subjective Check-In Summary
-            </h3>
-            {latestCheckIn ? (
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
-                <p>
-                  <strong>Latest check-in:</strong>{' '}
-                  {new Date(latestCheckIn.timestamp).toLocaleDateString()}
-                </p>
-                <p>
-                  Bouts: <strong>{latestCheckIn.frequencyScore}/5</strong> · Sleep impact:{' '}
-                  <strong>{latestCheckIn.sleepDisruptionScore}/5</strong> · Daily tasks:{' '}
-                  <strong>{latestCheckIn.dailyTaskImpactScore}/5</strong>
-                </p>
-                <p>
-                  Medication logged:{' '}
-                  <strong>{latestCheckIn.tookMedication ? 'Yes' : 'No'}</strong>
-                </p>
-                {topTriggers.length > 0 && (
-                  <p>
-                    <strong>Frequent triggers:</strong>{' '}
-                    {topTriggers.map(([t, count]) => `${t} (${count}×)`).join(', ')}
-                  </p>
-                )}
-                {latestCheckIn.notes && (
-                  <p className="italic text-slate-600 pt-1">“{latestCheckIn.notes}”</p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">No subjective check-ins recorded yet.</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              A — Automated Risk & Environmental Context
-            </h3>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
-              <p>
-                <strong>Flare-Up Risk Score (experimental — not validated):</strong>{' '}
-                {flareRisk.hasEnoughData
-                  ? `${flareRisk.score}/100 (${flareRisk.level})`
-                  : 'Not enough data yet'}
-              </p>
-              <p>
-                <strong>PM2.5 ↔ Cough Bout Correlation (experimental — not validated):</strong>{' '}
-                {corr !== null
-                  ? `r = ${corr} (${paired.length} paired days)`
-                  : `Insufficient paired data (${paired.length} of 10 days needed)`}
-              </p>
-              <p>
-                <strong>Latest SCG Chest Vitals:</strong>{' '}
-                {latestVitals
-                  ? `${new Date(latestVitals.timestamp).toLocaleDateString()} · ${latestVitals.heartRateBpm} BPM · ${
-                      latestVitals.breathingRateRpm > 0
-                        ? `${latestVitals.breathingRateRpm} breaths/min`
-                        : 'RR n/a'
-                    }${
-                      latestVitals.hrvRmssdMs && latestVitals.hrvRmssdMs > 0
-                        ? ` · HRV ${latestVitals.hrvRmssdMs} ms`
-                        : ''
-                    } (signal quality ${latestVitals.signalQualityPct}%; HRV and signal quality are experimental — not validated)`
-                  : 'No SCG scan recorded'}
-              </p>
-              <ul className="list-disc pl-4 space-y-0.5 pt-1 text-slate-600">
-                {flareRisk.reasons.map((reason, i) => (
-                  <li key={i}>{reason}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* Plan / Flags */}
-        <section>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-            P — Active Red Flags & Discussion Points
-          </h3>
-          {alerts.length === 0 ? (
-            <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-              No acute red-flag spikes detected over the past 14 days.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {alerts.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-slate-800"
-                >
-                  <strong>{a.title}:</strong> {a.detail} <em>({a.recommendation})</em>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <footer className="pt-4 border-t border-slate-200 text-sm text-slate-600 leading-relaxed">
-          <strong>Disclaimer:</strong> Respira is an educational/hackathon digital health prototype and does not provide a medical diagnosis. The Flare-Up Risk Score, HRV, signal quality and PM2.5 correlation are <strong>experimental and not validated</strong> against reference measurements; cough counts and chest-scan heart/breathing rates have not yet been accuracy-tested. Acoustic screening is performed strictly on-device; raw audio is never recorded or transmitted. Location is sent to Open-Meteo/BigDataCloud only when the user requests air quality.
-        </footer>
-      </article>
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  return <>
+    <div className="controls screen-only">
+      <button className="pill primary" onClick={()=>window.print()}><Printer/>Print / PDF</button>
+      {!demo && <button className="pill" onClick={exportCsv}><Download/>Export CSV</button>}
     </div>
-  );
+    <article className="sheet">
+      <header><h2>Respira · Doctor Brief</h2><span>{now.toLocaleDateString()}</span></header>
+      {demo && <strong>DEMO · FICTIONAL RECORDS</strong>}
+      <p>{[profile.name||'Name unspecified',profile.age?profile.age+' years':'',profile.condition].filter(Boolean).join(' · ')}</p>
+      <p>{days[0].dateKey} – {days.at(-1)!.dateKey} · Sleep window {formatSleepWindow(profile)} · Local time</p>
+      <h3>Tracking coverage</h3>
+      <p>{covered}/30 days tracked · {manual} manually logged coughs · {reports.monthly.currentCount} total logged</p>
+      {Object.values(reports).map(r=><div className="period" key={r.title}>
+        <strong>{r.title}</strong><div>{r.currentCount} logged · {r.currentBouts} bouts started · {duration(r.coveredSec)} tracked
+          <p>Previous interval · {r.previousCount} logged · {duration(r.previousCoveredSec)} tracked</p>
+          {r.currentCount>0 && <p>Sleep hours {r.nighttimeSharePct}% · Peak {r.peakWindow}</p>}</div></div>)}
+      <p>Counts include manual entries and automated detections. A gap over 8 seconds starts a new bout. Different recording durations limit comparisons. Zero entries on untracked days do not establish absence of symptoms.</p>
+      <h3>Latest check-in within 30 days</h3>
+      {check ? <><p>{toLocalDateKey(check.timestamp)} · Frequency {check.frequencyScore}/5 · Sleep {check.sleepDisruptionScore}/5 · Tasks {check.dailyTaskImpactScore}/5 · Energy {check.energyScore}/5 (higher is better)</p>
+        <p>Triggers · {check.triggers.join(', ')||'None selected'} · Medication logged · {check.tookMedication?'Yes':'No'}</p>
+        {check.notes && <p>Notes · {check.notes.slice(0,350)}{check.notes.length>350?'… (excerpt)':''}</p>}</>:<p>None recorded.</p>}
+      <h3>Air quality · {profile.city||'City unavailable'}</h3>
+      <p>{days.filter(d=>d.source==='history' && d.pm25!==null).length} days with PM2.5 averages · Today’s US AQI snapshot {days.at(-1)?.source==='live'?days.at(-1)?.usAqi??'—':'—'}</p>
+      <h3>Experimental chest scan</h3>
+      {scan ? <p>{toLocalDateKey(scan.timestamp)} · {scan.heartRateBpm} bpm · {scan.breathingRateRpm??'—'} breaths/min · {scan.signalQualityPct}% signal quality · {scan.analysisSec??'—'} s analysed</p>:<p>No scan recorded in this period.</p>}
+      <footer>Personal log for discussion. Automated detections can be wrong. Sensor estimates are unvalidated and unsuitable for diagnosis or treatment decisions.</footer>
+    </article>
+  </>;
 }

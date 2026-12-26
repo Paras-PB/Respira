@@ -30,21 +30,19 @@ export function freshAirQuality(
   airQualityHistory: DailyAirQuality[],
   now = new Date()
 ): DailyAirQuality | undefined {
-  const latest = latestAirQuality(airQualityHistory);
-  return latest && latest.source === 'live' && latest.dateKey === toLocalDateKey(now)
-    ? latest
-    : undefined;
+  return airQualityHistory.find(row => row.source === 'live' && row.dateKey === toLocalDateKey(now)
+    && (!row.observedAt || row.observedAt <= +now));
 }
 
 export function freshCheckIn(checkIns: CheckInEntry[], now = new Date()): CheckInEntry | undefined {
-  const latest = [...checkIns].sort((a, b) => b.timestamp - a.timestamp)[0];
+  const latest = checkIns.filter(c => c.timestamp <= now.getTime()).sort((a, b) => b.timestamp - a.timestamp)[0];
   return latest && now.getTime() - latest.timestamp <= CHECKIN_MAX_AGE_MS && latest.timestamp <= now.getTime()
     ? latest
     : undefined;
 }
 
 export function freshVitals(vitals: VitalsReading[], now = new Date()): VitalsReading | undefined {
-  const latest = [...vitals].sort((a, b) => b.timestamp - a.timestamp)[0];
+  const latest = vitals.filter(v => v.timestamp <= now.getTime()).sort((a, b) => b.timestamp - a.timestamp)[0];
   return latest && now.getTime() - latest.timestamp <= VITALS_MAX_AGE_MS && latest.timestamp <= now.getTime()
     ? latest
     : undefined;
@@ -173,8 +171,8 @@ export function findPeakWindow(
   return bestKey;
 }
 
-export function pctChange(current: number, previous: number): number {
-  if (previous <= 0) return current > 0 ? 100 : 0;
+export function pctChange(current: number, previous: number): number | null {
+  if (previous <= 0) return null;
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
@@ -184,7 +182,7 @@ export function getHourlySeriesToday(
   now = new Date()
 ): Array<{ hour: number; label: string; coughs: number; bouts: number }> {
   const todayStart = startOfLocalDay(now).getTime();
-  const tomorrowStart = todayStart + 86_400_000;
+  const tomorrowStart = +dayStart(now, 1);
   const buckets = Array.from({ length: 24 }, (_, hour) => ({
     hour,
     label: formatHour12(hour).replace(':00 ', ''),
@@ -193,14 +191,14 @@ export function getHourlySeriesToday(
   }));
 
   const todaysEvents = onlyCoughs(events).filter(
-    (e) => e.timestamp >= todayStart && e.timestamp < tomorrowStart
+    (e) => e.timestamp >= todayStart && e.timestamp < tomorrowStart && e.timestamp <= +now
   );
   for (const ev of todaysEvents) {
     const h = new Date(ev.timestamp).getHours();
     buckets[h].coughs += 1;
   }
 
-  const todaysBouts = clusterIntoBouts(todaysEvents);
+  const todaysBouts = clusterIntoBouts(events.filter(e=>e.timestamp<=+now)).filter(b => b.startTime >= todayStart && b.startTime < tomorrowStart);
   for (const b of todaysBouts) {
     const h = new Date(b.startTime).getHours();
     buckets[h].bouts += 1;
@@ -209,177 +207,82 @@ export function getHourlySeriesToday(
   return buckets;
 }
 
-/** Exact rolling N-day series using fixed calendar-day buckets. */
-export function getDailySeries(
-  events: CoughEvent[],
-  aqiByDate: Map<string, DailyAirQuality>,
-  days: number,
-  profile: PatientProfile,
-  now = new Date()
-): Array<{
-  dateKey: string;
-  label: string;
-  coughs: number;
-  bouts: number;
-  nighttimeCoughs: number;
-  pm25: number | null;
-  usAqi: number | null;
-}> {
-  const todayStart = startOfLocalDay(now);
-  const coughs = onlyCoughs(events);
-  const bouts = clusterIntoBouts(coughs, profile.sleepStartHour, profile.sleepEndHour);
-
-  const dayMap = new Map<
-    string,
-    { coughs: number; bouts: number; nighttimeCoughs: number }
-  >();
-  const result: Array<{
-    dateKey: string;
-    label: string;
-    coughs: number;
-    bouts: number;
-    nighttimeCoughs: number;
-    pm25: number | null;
-    usAqi: number | null;
-  }> = [];
-
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(todayStart);
-    d.setDate(d.getDate() - i);
-    const key = toLocalDateKey(d);
-    dayMap.set(key, { coughs: 0, bouts: 0, nighttimeCoughs: 0 });
-    const label =
-      days <= 7
-        ? d.toLocaleDateString('en-US', { weekday: 'short' })
-        : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const aqi = aqiByDate.get(key);
-    result.push({
-      dateKey: key,
-      label,
-      coughs: 0,
-      bouts: 0,
-      nighttimeCoughs: 0,
-      pm25: aqi?.pm25 ?? null,
-      usAqi: aqi?.usAqi ?? null,
-    });
-  }
-
-  for (const ev of coughs) {
-    const key = toLocalDateKey(ev.timestamp);
-    const entry = dayMap.get(key);
-    if (entry) {
-      entry.coughs += 1;
-      if (isNighttimeTimestamp(ev.timestamp, profile.sleepStartHour, profile.sleepEndHour)) {
-        entry.nighttimeCoughs += 1;
-      }
-    }
-  }
-
-  for (const b of bouts) {
-    const key = toLocalDateKey(b.startTime);
-    const entry = dayMap.get(key);
-    if (entry) entry.bouts += 1;
-  }
-
-  for (const row of result) {
-    const entry = dayMap.get(row.dateKey);
-    if (entry) {
-      row.coughs = entry.coughs;
-      row.bouts = entry.bouts;
-      row.nighttimeCoughs = entry.nighttimeCoughs;
-    }
-  }
-
+export function dayStart(now: Date, offset: number) {
+  const result = startOfLocalDay(now);
+  result.setDate(result.getDate() + offset);
   return result;
 }
 
-export function buildPeriodReports(
-  events: CoughEvent[],
-  profile: PatientProfile,
-  now = new Date()
-): { daily: PeriodReport; weekly: PeriodReport; monthly: PeriodReport } {
-  const coughs = onlyCoughs(events);
-  const todayStart = startOfLocalDay(now).getTime();
-  const dayMs = 86_400_000;
-
-  const makeReport = (
-    title: string,
-    currStart: number,
-    currEnd: number,
-    prevStart: number,
-    prevEnd: number,
-    mode: 'daily' | 'weekly' | 'monthly'
-  ): PeriodReport => {
-    const curr = coughs.filter((e) => e.timestamp >= currStart && e.timestamp < currEnd);
-    const prev = coughs.filter((e) => e.timestamp >= prevStart && e.timestamp < prevEnd);
-    const bouts = clusterIntoBouts(curr, profile.sleepStartHour, profile.sleepEndHour);
-    const nightCount = curr.filter((e) =>
-      isNighttimeTimestamp(e.timestamp, profile.sleepStartHour, profile.sleepEndHour)
-    ).length;
-
-    return {
-      title,
-      currentCount: curr.length,
-      previousCount: prev.length,
-      currentBouts: bouts.length,
-      percentageChange: pctChange(curr.length, prev.length),
-      peakWindow: findPeakWindow(curr, mode),
-      nighttimeSharePct: curr.length > 0 ? Math.round((nightCount / curr.length) * 100) : 0,
-    };
-  };
-
-  return {
-    daily: makeReport(
-      'Today vs. Yesterday',
-      todayStart,
-      todayStart + dayMs,
-      todayStart - dayMs,
-      todayStart,
-      'daily'
-    ),
-    weekly: makeReport(
-      'Last 7 Days vs. Prior 7',
-      todayStart - 6 * dayMs,
-      todayStart + dayMs,
-      todayStart - 13 * dayMs,
-      todayStart - 6 * dayMs,
-      'weekly'
-    ),
-    monthly: makeReport(
-      'Last 30 Days vs. Prior 30',
-      todayStart - 29 * dayMs,
-      todayStart + dayMs,
-      todayStart - 59 * dayMs,
-      todayStart - 29 * dayMs,
-      'monthly'
-    ),
-  };
+function combinedIntervals(sessions: TrackingSession[], from = 0, to = Infinity) {
+  const spans: Array<{start: number; end: number}> = [];
+  for (const s of [...sessions].sort((a,b) => a.startedAt - b.startedAt)) {
+    const start = Math.max(from, s.startedAt), end = Math.min(to, s.endedAt);
+    if (end <= start) continue;
+    const last = spans.at(-1);
+    if (last && last.end >= start) last.end = Math.max(last.end, end);
+    else spans.push({ start, end });
+  }
+  return spans;
 }
 
-/** True fixed-denominator daily averages (fixes CoughSync's active-days-only inflation). */
-export function getCalendarAverages(
-  events: CoughEvent[],
-  now = new Date()
-): { todayCount: number; weekAvgPerDay: number; monthAvgPerDay: number } {
-  const coughs = onlyCoughs(events);
-  const todayStart = startOfLocalDay(now).getTime();
-  const dayMs = 86_400_000;
+export function getDailySeries(events: CoughEvent[], aqiByDate: Map<string, DailyAirQuality>,
+  days: number, profile: PatientProfile, now = new Date(), sessions: TrackingSession[] = []) {
+  const result = Array.from({ length: days }, (_, i) => {
+    const day = dayStart(now, i + 1 - days), dateKey = toLocalDateKey(day);
+    const air = aqiByDate.get(dateKey);
+    const spans = combinedIntervals(sessions, +day, Math.min(+dayStart(day, 1), +now));
+    return {
+      dateKey, label: day.toLocaleDateString('en-US', days <= 7 ? {weekday:'short'} : {month:'short',day:'numeric'}),
+      coughs: 0, bouts: 0, nighttimeCoughs: 0, trackedCoughs: 0, trackedBouts: 0, trackedNight: 0,
+      trackedSec: Math.round(spans.reduce((n,s) => n + s.end - s.start, 0) / 1000),
+      pm25: air?.pm25 ?? null, usAqi: air?.usAqi ?? null, source: air?.source,
+      city: air?.cityLabel, spans
+    };
+  });
+  const index = new Map(result.map(d => [d.dateKey,d]));
+  const tracked: CoughEvent[] = [];
+  const coughs = onlyCoughs(events).filter(e => e.timestamp <= +now);
+  for (const e of coughs) {
+    const d = index.get(toLocalDateKey(e.timestamp));
+    if (!d) continue;
+    const night = isNighttimeTimestamp(e.timestamp, profile.sleepStartHour, profile.sleepEndHour);
+    d.coughs++;
+    if (night) d.nighttimeCoughs++;
+    if (e.source !== 'manual' && d.spans.some(s => e.timestamp >= s.start && e.timestamp <= s.end)) {
+      tracked.push(e);
+      d.trackedCoughs++;
+      if (night) d.trackedNight++;
+    }
+  }
+  for (const b of clusterIntoBouts(coughs)) {
+    const d = index.get(toLocalDateKey(b.startTime));
+    if (d) d.bouts++;
+  }
+  for (const b of clusterIntoBouts(tracked)) {
+    const d = index.get(toLocalDateKey(b.startTime));
+    if (d) d.trackedBouts++;
+  }
+  return result;
+}
 
-  const todayCount = coughs.filter(
-    (e) => e.timestamp >= todayStart && e.timestamp < todayStart + dayMs
-  ).length;
-  const weekCount = coughs.filter(
-    (e) => e.timestamp >= todayStart - 6 * dayMs && e.timestamp < todayStart + dayMs
-  ).length;
-  const monthCount = coughs.filter(
-    (e) => e.timestamp >= todayStart - 29 * dayMs && e.timestamp < todayStart + dayMs
-  ).length;
+export type Day = ReturnType<typeof getDailySeries>[number];
 
-  return {
-    todayCount,
-    weekAvgPerDay: Math.round((weekCount / 7) * 10) / 10,
-    monthAvgPerDay: Math.round((monthCount / 30) * 10) / 10,
-  };
+export function buildPeriodReports(events: CoughEvent[], profile: PatientProfile, now = new Date(), sessions: TrackingSession[] = []) {
+  const rows = getDailySeries(events, new Map(), 60, profile, now, sessions);
+  function report(days: number, title: string, mode: 'daily'|'weekly'|'monthly'): PeriodReport {
+    const current = rows.slice(-days), prev = rows.slice(-days*2, -days);
+    const inRange = events.filter(e => e.timestamp >= +dayStart(now,1-days) && e.timestamp <= +now);
+    const currentCount = current.reduce((n,d)=>n+d.coughs,0);
+    const previousCount = prev.reduce((n,d)=>n+d.coughs,0);
+    const coveredSec = current.reduce((n,d)=>n+d.trackedSec,0);
+    const previousCoveredSec = prev.reduce((n,d)=>n+d.trackedSec,0);
+    return {title,currentCount,previousCount,coveredSec,previousCoveredSec,
+      currentBouts: current.reduce((n,d)=>n+d.bouts,0),
+      percentageChange: coveredSec && previousCoveredSec ? pctChange(currentCount,previousCount) : null,
+      peakWindow: findPeakWindow(inRange,mode),
+      nighttimeSharePct: currentCount ? Math.round(100 * current.reduce((n,d)=>n+d.nighttimeCoughs,0)/currentCount) : 0};
+  }
+  return {daily:report(1,'Today','daily'), weekly:report(7,'Last 7 days','weekly'),monthly:report(30,'Last 30 days','monthly')};
 }
 
 export function computePearsonCorrelation(xs: number[], ys: number[]): number | null {
@@ -402,36 +305,27 @@ export function computePearsonCorrelation(xs: number[], ys: number[]): number | 
   return Math.round((num / denom) * 100) / 100;
 }
 
-export function computeFlareRisk(
-  events: CoughEvent[],
-  airQualityHistory: DailyAirQuality[],
-  checkIns: CheckInEntry[],
-  profile: PatientProfile,
-  now = new Date(),
-  vitals: VitalsReading[] = []
-): FlareRiskSummary {
-  if (onlyCoughs(events).length === 0 && checkIns.length === 0 && vitals.length === 0) {
-    return {
-      score: 0,
-      level: 'Low',
-      hasEnoughData: false,
-      reasons: ['No real cough readings, vitals scans, or check-ins recorded yet. Start tracking to build your baseline.'],
-    };
-  }
+// Product thresholds for withholding estimates, not a validated clinical standard.
+export const MIN_DAILY_SEC = 1800;
+function comparison(events: CoughEvent[], sessions: TrackingSession[], profile: PatientProfile, now: Date) {
+  const days = getDailySeries(events, new Map(), 14, profile, now, sessions);
+  const usable = (d: Day) => d.trackedSec >= MIN_DAILY_SEC;
+  const recent = days.slice(-3), prior = days.slice(0,-3).filter(usable);
+  if (!recent.every(usable) || prior.length < 3) return null;
+  const rate = (rows: Day[]) => 3600 * rows.reduce((s,d)=>s+d.trackedBouts,0) / rows.reduce((s,d)=>s+d.trackedSec,0);
+  const baseline = rate(prior);
+  if (!baseline) return null;
+  const count = recent.reduce((n,d)=>n+d.trackedCoughs,0);
+  return {ratio:rate(recent)/baseline,nightShare:count ? recent.reduce((n,d)=>n+d.trackedNight,0)/count : 0};
+}
 
-  const aqiMap = new Map(airQualityHistory.map((a) => [a.dateKey, a]));
-  const series = getDailySeries(events, aqiMap, 14, profile, now);
-  const recent3 = series.slice(-3);
-  const baseline = series.slice(0, 11);
-
-  const recentAvgBouts = recent3.reduce((s, d) => s + d.bouts, 0) / Math.max(1, recent3.length);
-  const baselineAvgBouts = baseline.reduce((s, d) => s + d.bouts, 0) / Math.max(1, baseline.length);
-  const ratio = baselineAvgBouts > 0 ? recentAvgBouts / baselineAvgBouts : recentAvgBouts > 0 ? 1.5 : 1;
-
-  const recentCoughs = recent3.reduce((s, d) => s + d.coughs, 0);
-  const recentNight = recent3.reduce((s, d) => s + d.nighttimeCoughs, 0);
-  const nightShare = recentCoughs > 0 ? recentNight / recentCoughs : 0;
-
+export function computeFlareRisk(events: CoughEvent[], airQualityHistory: DailyAirQuality[], checkIns: CheckInEntry[],
+  profile: PatientProfile, now = new Date(), _vitals: VitalsReading[] = [], sessions: TrackingSession[] = []): FlareRiskSummary {
+  const stats = comparison(events, sessions, profile, now);
+  if (!stats) return {score:0,level:'Low',hasEnoughData:false,reasons:[
+    'A comparison needs 30 tracked minutes on each of the last three days and on at least three earlier days in the past two weeks, with a nonzero baseline.'
+  ]};
+  const {ratio,nightShare} = stats;
   const latestAqi = freshAirQuality(airQualityHistory, now);
   const latestCheckIn = freshCheckIn(checkIns, now);
 
@@ -440,12 +334,12 @@ export function computeFlareRisk(
 
   if (ratio >= 1.5) {
     score += 34;
-    reasons.push(`3-day cough bouts are up ${Math.round((ratio - 1) * 100)}% vs baseline.`);
+    reasons.push(`Tracked bouts per hour over 3 days are up ${Math.round((ratio - 1) * 100)}% vs baseline.`);
   } else if (ratio >= 1.2) {
     score += 20;
-    reasons.push(`3-day cough bouts are trending up ${Math.round((ratio - 1) * 100)}%.`);
+    reasons.push(`Tracked bouts per hour over 3 days are trending up ${Math.round((ratio - 1) * 100)}%.`);
   } else {
-    reasons.push('Cough bout frequency is near or below your 2-week baseline.');
+    reasons.push('The tracked bout rate is below the 20% increase threshold.');
   }
 
   if (nightShare >= 0.45) {
@@ -458,7 +352,7 @@ export function computeFlareRisk(
 
   if (latestAqi && latestAqi.pm25 !== null && latestAqi.pm25 >= 55) {
     score += 20;
-    reasons.push(`Elevated PM2.5 (${Math.round(latestAqi.pm25)} µg/m³) increases airway irritation risk.`);
+    reasons.push(`Elevated PM2.5 (${Math.round(latestAqi.pm25)} µg/m³) recorded today.`);
   } else if (latestAqi && latestAqi.pm25 !== null && latestAqi.pm25 >= 35) {
     score += 12;
     reasons.push(`Moderate-high PM2.5 (${Math.round(latestAqi.pm25)} µg/m³) detected today.`);
@@ -470,18 +364,6 @@ export function computeFlareRisk(
   } else if (latestCheckIn && latestCheckIn.dailyTaskImpactScore <= 2) {
     score += 8;
     reasons.push('Latest check-in notes daily task interference.');
-  }
-
-  const latestVitals = freshVitals(vitals, now);
-  if (latestVitals && latestVitals.signalQualityPct >= 25) {
-    if (latestVitals.breathingRateRpm >= 22) {
-      score += 16;
-      reasons.push(`Latest SCG scan shows elevated breathing rate (${latestVitals.breathingRateRpm} breaths/min).`);
-    }
-    if (latestVitals.heartRateBpm >= 100) {
-      score += 10;
-      reasons.push(`Latest SCG scan shows elevated resting heart rate (${latestVitals.heartRateBpm} BPM).`);
-    }
   }
 
   score = Math.min(100, Math.max(0, Math.round(score)));
@@ -497,40 +379,22 @@ export function detectRedFlags(
   checkIns: CheckInEntry[],
   profile: PatientProfile,
   now = new Date(),
-  vitals: VitalsReading[] = []
+  _vitals: VitalsReading[] = [],
+  sessions: TrackingSession[] = []
 ): RedFlagAlert[] {
   const alerts: RedFlagAlert[] = [];
-  const aqiMap = new Map(airQualityHistory.map((a) => [a.dateKey, a]));
-  const series = getDailySeries(events, aqiMap, 14, profile, now);
-  const recent3 = series.slice(-3);
-  const prior = series.slice(0, 11);
-
-  const recentAvg = recent3.reduce((s, d) => s + d.coughs, 0) / Math.max(1, recent3.length);
-  const priorAvg = prior.reduce((s, d) => s + d.coughs, 0) / Math.max(1, prior.length);
-
-  if (priorAvg > 0 && recentAvg >= priorAvg * 1.4) {
-    const pct = Math.round(((recentAvg - priorAvg) / priorAvg) * 100);
-    alerts.push({
-      id: 'spike-3day',
-      severity: pct >= 70 ? 'critical' : 'warning',
-      title: `Sustained 3-day cough spike (+${pct}%)`,
-      detail: `Average rose from ${Math.round(priorAvg)} to ${Math.round(recentAvg)} coughs/day compared to your prior 11-day baseline.`,
-      recommendation: 'Share your Doctor Brief PDF with your clinician and review your action plan.',
-    });
+  const stats = comparison(events,sessions,profile,now);
+  if (stats && stats.ratio >= 1.4) {
+    const pct = Math.round((stats.ratio-1)*100);
+    alerts.push({id:'spike-3day', severity:'warning', title:'Tracked bout rate increased',
+      detail:'Bouts per tracked hour rose '+pct+'% over three days compared with earlier tracked days.',
+      recommendation:'Review session coverage and any changes in symptoms.'});
   }
-
-  const latestDay = series[series.length - 1];
-  if (latestDay && latestDay.coughs >= 8) {
-    const nightPct = Math.round((latestDay.nighttimeCoughs / latestDay.coughs) * 100);
-    if (nightPct >= 45) {
-      alerts.push({
-        id: 'night-burden',
-        severity: 'warning',
-        title: `High nocturnal cough burden (${nightPct}%)`,
-        detail: `${latestDay.nighttimeCoughs} of ${latestDay.coughs} coughs today occurred between ${formatHour12(profile.sleepStartHour)} and ${formatHour12(profile.sleepEndHour)}.`,
-        recommendation: 'Monitor nighttime awakenings and avoid late-evening smoke or cold air exposure.',
-      });
-    }
+  const [today] = getDailySeries(events,new Map(),1,profile,now,sessions);
+  if (today.trackedCoughs >= 8 && today.trackedNight/today.trackedCoughs >= .45) {
+    alerts.push({id:'night-burden',severity:'warning',title:'Coughs during sleep hours',
+      detail:today.trackedNight+' of '+today.trackedCoughs+' tracked coughs occurred during your sleep window.',
+      recommendation:'Check the timing in your session history.'});
   }
 
   const latestAqi = freshAirQuality(airQualityHistory, now);
@@ -543,33 +407,22 @@ export function detectRedFlags(
         latestAqi.pm25 !== null
           ? `PM2.5 is currently ${Math.round(latestAqi.pm25)} µg/m³ in ${latestAqi.cityLabel}.`
           : `Air quality is poor in ${latestAqi.cityLabel} (PM2.5 value unavailable).`,
-      recommendation: 'Keep windows closed, consider indoor air filtration, and limit strenuous outdoor activity.',
+      recommendation: 'Check local air quality guidance and the time of this reading.',
     });
   }
 
   const latestCheckIn = freshCheckIn(checkIns, now);
-  if (latestCheckIn && latestCheckIn.sleepDisruptionScore <= 2 && !latestCheckIn.tookMedication) {
+  if (latestCheckIn && latestCheckIn.sleepDisruptionScore <= 2) {
     alerts.push({
-      id: 'med-adherence',
+      id: 'sleep-impact',
       severity: 'warning',
-      title: 'Sleep disrupted with no prescribed medication logged',
-      detail: 'Your most recent check-in noted severe sleep disruption without logging cough medication.',
-      recommendation: 'Confirm with your doctor whether rescue or controller medication should be adjusted.',
+      title: 'Sleep disruption reported',
+      detail: 'Your latest check-in recorded frequent sleep disruption.',
+      recommendation: 'Review your sleep window and recent check-ins.',
     });
   }
 
-  const latestVitals = freshVitals(vitals, now);
-  if (latestVitals && latestVitals.signalQualityPct >= 25 && latestVitals.breathingRateRpm >= 22) {
-    alerts.push({
-      id: 'elevated-rr',
-      severity: latestVitals.breathingRateRpm >= 26 ? 'critical' : 'warning',
-      title: `Elevated breathing rate (${latestVitals.breathingRateRpm} breaths/min)`,
-      detail: `Latest SCG chest scan measured ${latestVitals.breathingRateRpm} RPM and ${latestVitals.heartRateBpm} BPM (SQI ${latestVitals.signalQualityPct}%).`,
-      recommendation: 'Re-check while resting quietly; seek prompt clinical review if you feel short of breath.',
-    });
-  }
-
-  return alerts;
+  return alerts.sort((a,b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'));
 }
 
 export interface TrackingStats {
@@ -591,12 +444,10 @@ export function getTrackingStats(
   sessions: TrackingSession[]
 ): TrackingStats {
   const valid = sessions.filter((s) => s.endedAt > s.startedAt);
-  const totalDurationSec = valid.reduce(
-    (sum, s) => sum + Math.max(0, Math.round((s.endedAt - s.startedAt) / 1000)),
-    0
-  );
-  const coughsDuringTracking = onlyCoughs(events).filter((e) =>
-    valid.some((s) => e.timestamp >= s.startedAt && e.timestamp <= s.endedAt)
+  const intervals = combinedIntervals(valid);
+  const totalDurationSec = Math.round(intervals.reduce((n,s)=> n+s.end-s.start,0)/1000);
+  const coughsDuringTracking = onlyCoughs(events).filter(e =>
+    e.source !== 'manual' && intervals.some(s=>e.timestamp >= s.start && e.timestamp <= s.end)
   ).length;
   return {
     sessionCount: valid.length,
@@ -613,8 +464,9 @@ export function getTrackingStats(
 export function formatTrackedDuration(totalSec: number): string {
   const sec = Math.max(0, Math.round(totalSec));
   if (sec < 60) return `${sec}s`;
-  const hours = Math.floor(sec / 3600);
-  const minutes = Math.round((sec % 3600) / 60);
+  const totalMinutes = Math.round(sec / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   if (hours === 0) return `${minutes}m`;
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
@@ -622,24 +474,9 @@ export function formatTrackedDuration(totalSec: number): string {
 /** Minimum paired days before a PM2.5 correlation is shown at all. */
 export const MIN_CORRELATION_PAIRED_DAYS = 10;
 
-/**
- * PM2.5 vs cough-bout correlation over daily rows. Below 10 paired days
- * (days that have both a PM2.5 value and a bout count) the result is
- * null: a correlation from a handful of days is noise dressed as a
- * finding. The paired-day count is always returned so the UI can show it.
- */
-export function pm25BoutCorrelation(
-  daily: Array<{ pm25: number | null; bouts: number }>
-): { correlation: number | null; pairedDays: number } {
-  const paired = daily.filter((d) => d.pm25 !== null);
-  if (paired.length < MIN_CORRELATION_PAIRED_DAYS) {
-    return { correlation: null, pairedDays: paired.length };
-  }
-  return {
-    correlation: computePearsonCorrelation(
-      paired.map((d) => d.pm25 as number),
-      paired.map((d) => d.bouts)
-    ),
-    pairedDays: paired.length,
-  };
+/** Use daily averages only. Untracked dates and live snapshots cannot form pairs. */
+export function pm25BoutCorrelation(daily: Pick<Day,'pm25'|'trackedSec'|'trackedBouts'|'source'>[]) {
+  const paired = daily.filter(d => d.source === 'history' && d.pm25 !== null && d.trackedSec >= MIN_DAILY_SEC);
+  return {pairedDays:paired.length,correlation:paired.length < MIN_CORRELATION_PAIRED_DAYS ? null :
+    computePearsonCorrelation(paired.map(d => d.pm25!),paired.map(d => 3600*d.trackedBouts/d.trackedSec))};
 }

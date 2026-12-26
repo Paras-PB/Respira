@@ -1,64 +1,47 @@
 # Respira
 
-**On-device respiratory monitoring prototype: cough bout tracking, air-quality context, and a 1-page doctor visit brief.**
+[Production website](https://respira-beta-rouge.vercel.app/summary) · [Settings and installed build](https://respira-beta-rouge.vercel.app/profile)
 
-> **Accuracy status:** cough counting, chest-scan heart/breathing rates, HRV, the Flare-Up Score and the PM2.5 correlation have **not yet been validated** against reference measurements. They are labelled "Experimental — not validated" in the app. See [Accuracy validation](#accuracy-validation) for the test protocol and current (empty) results.
+Respira is an experimental, browser-based respiratory journal. Its measurements have not been clinically validated. Do not use it to diagnose illness or make treatment decisions.
 
-Built as a cross-platform web app so patients and judges can run it directly in any modern browser — no Mac, Xcode, or app-store install required.
+## Using the dashboard
 
----
+- Choose **Explore demo** for generated records. Demo edits disappear on exit. The demo uses no sensors, location requests or personal records.
+- In **Live tracker**, enter a cough manually or enable the microphone. Leaving the page or hiding the tab stops listening. The model runs locally and can fall back to a simpler detector. Neither method saves raw audio.
+- **Chest scan** requires a compatible phone with motion sensors. A completed scan needs a stable signal before saving. Moving surfaces and vibrations can cause false readings.
+- **Check-in** records symptom ratings, triggers and notes. **Trends & history** shows a calendar, session durations, recorded bouts, sleep patterns and opt-in air data. **Doctor Brief** prints a short summary and exports 30 days of daily CSV values.
+- Choose a range on the dashboard or in Trends. Counts include manual entries. Bouts group coughs separated by at most eight seconds and belong to the date of the first cough. Recording time combines overlapping intervals and splits at local midnight. Current US AQI and priority alerts are independent of the range.
+- A rate comparison requires at least 30 tracked minutes on each of three recent days and three earlier days within two weeks. The earlier rate must be positive. The experimental index under advanced details excludes chest scans. Correlation uses at least 10 matched days of hourly PM2.5 averages and tracked bout rates. These are application rules without clinical validation.
 
-## Key Features
+## Privacy and storage
 
-- **Flare-Up Early Warning Score (0–100, experimental — not validated):** Combines 3-day cough bout acceleration, nocturnal cough share, PM2.5 air quality, and recent symptom check-ins with automatic red-flag alerts. Stale data expires (AQI: today only, vitals: 3 days, check-ins: 14 days) and empty data shows "Not enough data yet" instead of a fake low-risk score.
-- **On-Device Live Acoustic Monitor (MediaPipe YAMNet ML):**
-  - Runs Google’s pre-trained **YAMNet** model (521 AudioSet classes) locally in WebAssembly inside the browser — zero raw audio ever leaves the device.
-  - Detects **Cough**, **Throat Clear**, **Sneeze / Sniff**, **Wheeze / Gasp**, and **Speech / Ambient**. Raw AudioSet predictions and other technical telemetry are hidden behind an **Advanced details** toggle (off by default).
-  - Configurable **confidence threshold** and **debounce cooldown** (prevents overlapping-window double counting). Optional burst assist is off by default so the threshold is honest.
-  - **Cough bout clustering** (groups coughs within 8 seconds into bouts), manual add/undo/delete for wrong detections, and **tracking-session recording** so counts come with a rate (coughs per tracked hour).
-  - **Real-only local readings** — zero fake or pre-seeded cough events; includes an automatic offline spectral fallback if the ML CDN is unreachable.
-  - Tracking runs only while the Live Tracker tab is open and listening. There is **no background tracking**.
-- **SCG + GCG Cardio-Wave Scan (Seismocardiography + Gyrocardiography):**
-  - Uses your smartphone’s 3-axis accelerometer **and** gyroscope (`DeviceMotionEvent`) resting flat on the sternum — **no camera, no lighting needed, works in complete darkness**.
-  - Extracts **AO (Aortic Valve Opening)** cardiac vibrations + rotational recoil with **zero-phase Butterworth bandpass filtering**, dual **DFT + Autocorrelation** HR consensus, **Systole → Diastole ensemble beat template**, **beat-to-beat IBI distribution**, **HRV (`RMSSD` & `SDNN`)**, and **chest-wall tilt breathing rate (RPM)**.
-  - Includes **30s / 60s scan modes**, **Screen Wake Lock**, iOS Safari permission handling, 3-second countdown, flatness & motion-artifact gates, spoken voice guidance (on by default, toggleable), beat beep (off by default), and **CSV export**.
-  - Feeds resting **Heart Rate (BPM)**, **Breathing Rate (RPM)**, **HRV (ms, experimental)** and **signal quality (experimental)** into the Flare-Up Score, red-flag alerts, and Doctor Brief.
-- **Weekly Burden Check-In:** Structured quality-of-life survey (bout frequency, sleep disruption, daily task interference, energy, suspected triggers, medication adherence, and doctor notes).
-- **Trends & Environmental Correlation (experimental — not validated):**
-  - Hour-aligned daily chart, 7-day daytime vs. nighttime split, and 30-day **Cough Bouts vs. PM2.5** overlay, each with a text summary and a data table.
-  - Air quality from [Open-Meteo](https://open-meteo.com/) (free, no API key): live snapshot plus 30 days of hourly history stored as daily averages; missing values stay missing. Pearson correlation is shown only with at least 10 paired days and is a coincidence check, not proof of cause.
-  - **Location privacy:** GPS is requested only when the user taps it. Coordinates/city are sent to Open-Meteo and BigDataCloud for air quality; audio never leaves the device.
-- **Profile, backup and safety:** editable profile (name, age, condition, sleep window, city), validated local storage, full JSON export/import backup, confirm-before-delete, error boundary, CSP/security headers, and a Vitest test suite (`npm test`).
-- **Patient-friendly UI:** light/dark mode, minimum 12px text, keyboard focus outlines, reduced-motion support, first-run onboarding, one URL per tab (`/summary`, `/tracker`, `/vitals`, `/checkin`, `/trends`, `/report`, `/profile`).
-- **1-Page Printable Doctor Brief (SOAP-style):** PDF-ready summary (`window.print()`) with dates, tracking coverage and experimental-score disclaimers, plus 30-day CSV export.
+Settings provides backup, restore and clear. JSON and CSV files are unencrypted. Records belong to the browser and origin where they were created. Export before switching browsers or domains. Demo and preview sites cannot see production data.
 
----
+The app reads older v3 records and writes one revisioned snapshot after an edit. Writes use Web Locks on a secure origin. A conflicting edit in another tab pauses writes until reload. A failed replacement leaves the existing snapshot intact. Clearing records retains the profile and preferences.
 
-## Tech Stack
+To restore, choose **Import backup** and review the counts and excluded rows. If you have records or a customized profile, choose **Save recovery copy**, then **Verify saved copy** and select the downloaded `respira-recovery.json`. Respira checks the file locally. **Replace records** becomes available when the copy matches your current data. Keep the recovery file private. You can import it later to undo the replacement.
 
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4
-- **Charts & Icons:** Recharts, Lucide React
-- **Audio & Storage:** Web Audio API (`AnalyserNode` FFT), `localStorage`
-- **Environmental Data:** Open-Meteo Air Quality & Forecast APIs
+Use the browser install menu or Add to Home Screen after the first online visit. Only the app shell and local assets are cached for offline use. The first model load and air quality requests require a connection. Reopen all tabs to activate a waiting update.
 
----
+## Run locally
 
-## Run Locally
+Use Node 24 and run these commands from the repository root.
 
-```bash
-npm install
-npm run dev
+```sh
+npm ci
+npm run typecheck
 npm test
-```
-
-Build for production:
-
-```bash
 npm run build
 npm run preview
 ```
 
----
+For continuous development use `npm run dev`. After building, run the Chromium checks with the following commands.
+
+```sh
+npm install --prefix e2e --no-audit --no-fund
+node e2e/node_modules/playwright/cli.js install chromium
+node e2e/smoke.mjs
+```
 
 ## Accuracy Validation
 
@@ -86,7 +69,7 @@ No accuracy study has been run yet. Until the protocol below is completed and re
 ## Architecture Note & Disclaimer
 
 - The live microphone monitor runs Google's **MediaPipe YAMNet** model on-device in WebAssembly (model/WASM files are downloaded from CDNs on first use), with an offline spectral heuristic fallback if the CDN is unreachable. Neither path has been accuracy-validated for cough counting.
-- Data is stored only in the browser's `localStorage` on the user's device. The only network calls are air-quality/geocoding lookups (Open-Meteo, BigDataCloud) when the user requests them, and the model file downloads above.
+- Data is stored only in the browser's `localStorage` on the user's device. External data requests are air-quality/geocoding lookups (Open-Meteo, BigDataCloud) when the user requests them, and the model file downloads above.
 - **Not a medical device:** Respira is an educational/hackathon prototype and does not diagnose or treat any medical condition.
 
 ---

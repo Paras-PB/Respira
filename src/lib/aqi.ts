@@ -150,6 +150,7 @@ export async function fetchLiveAirQualityByCoords(
     const humidity = numberOrNull(weatherJson?.current?.relative_humidity_2m);
     return {
       dateKey: toLocalDateKey(new Date()),
+      observedAt: Date.now(),
       pm25: numberOrNull(aqiJson.current?.pm2_5),
       pm10: numberOrNull(aqiJson.current?.pm10),
       usAqi: usAqi === null ? null : Math.round(usAqi),
@@ -292,23 +293,24 @@ export function mergeAirQualityHistory(
   history: DailyAirQuality[],
   todayKey: string = toLocalDateKey(new Date())
 ): DailyAirQuality[] {
-  const byDate = new Map(existing.map((a) => [a.dateKey, a]));
+  const byDate = new Map(existing.map((a) => [a.cityLabel+'|'+a.dateKey, a]));
   for (const day of history) {
-    const current = byDate.get(day.dateKey);
+    const key = day.cityLabel+'|'+day.dateKey;
+    const current = byDate.get(key);
     const hasData = day.pm25 !== null || day.pm10 !== null || day.usAqi !== null;
     if (!hasData) continue;
     if (!current) {
-      byDate.set(day.dateKey, day);
+      byDate.set(key, day);
       continue;
     }
     if (day.dateKey === todayKey && current.source === 'live') {
       continue;
     }
-    byDate.set(day.dateKey, {
+    byDate.set(key, {
       ...day,
-      pm25: day.pm25 ?? current.pm25,
+      pm25: day.pm25 ?? (current.source === day.source ? current.pm25 : null),
       pm10: day.pm10 ?? current.pm10,
-      usAqi: day.usAqi ?? current.usAqi,
+      usAqi: day.usAqi ?? (current.source === day.source ? current.usAqi : null),
       humidity: day.humidity ?? current.humidity,
       temperatureC: day.temperatureC ?? current.temperatureC,
     });

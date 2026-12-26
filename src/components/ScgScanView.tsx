@@ -81,6 +81,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
   const countdownTimerRef = useRef<number | null>(null);
   const listenerRef = useRef<((e: DeviceMotionEvent) => void) | null>(null);
   const startingRef = useRef(false);
+  const generation = useRef(0);
 
   const [targetSec, setTargetSec] = useState<30 | 60>(60);
   const [beatSoundOn, setBeatSoundOn] = useState<boolean>(() => loadBeatBeep());
@@ -244,7 +245,10 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
         wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
       };
       if (nav.wakeLock) {
-        wakeLockRef.current = await nav.wakeLock.request('screen');
+        const token = generation.current;
+        const lock = await nav.wakeLock.request('screen');
+        if (token !== generation.current) await lock.release();
+        else wakeLockRef.current = lock;
       }
     } catch {
       // Ignore if wake lock unavailable
@@ -252,6 +256,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
   };
 
   const cleanupTimersAndListener = () => {
+    generation.current++;
     if (countdownTimerRef.current !== null) {
       window.clearInterval(countdownTimerRef.current);
       countdownTimerRef.current = null;
@@ -274,7 +279,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
   const stopScan = (markComplete = false) => {
     cleanupTimersAndListener();
     if (markComplete) {
-      speak('Scan complete. You can pick up the phone and save your reading.');
+      speak('Scan ended. You can pick up the phone.');
     } else {
       cancelSpeech();
     }
@@ -402,6 +407,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
     // Double-taps (including during the permission prompt) must not stack countdowns/listeners.
     if (startingRef.current || phase === 'countdown' || phase === 'scanning') return;
     startingRef.current = true;
+    const token = ++generation.current;
     setError(null);
     setSavedBanner(false);
 
@@ -417,6 +423,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
     if (typeof dm.requestPermission === 'function') {
       try {
         const perm = await dm.requestPermission();
+        if (token !== generation.current) return;
         if (perm !== 'granted') {
           setError('Motion & Orientation permission denied. Enable Motion access in Safari Settings.');
           startingRef.current = false;
@@ -458,7 +465,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
   };
 
   const handleSave = () => {
-    if (estimate.heartRateBpm === null) return;
+    if (!canSave || estimate.heartRateBpm === null) return;
     // Saving ends the scan: timers, motion listener and wake lock must not keep running.
     cleanupTimersAndListener();
     cancelSpeech();
@@ -466,13 +473,14 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
       id: `scg-${Date.now()}`,
       timestamp: Date.now(),
       heartRateBpm: estimate.heartRateBpm,
-      breathingRateRpm: estimate.breathingRateRpm ?? 0,
-      hrvRmssdMs: estimate.hrvRmssdMs ?? 0,
-      sdnnMs: estimate.sdnnMs ?? 0,
-      avgIbiMs: estimate.avgIbiMs ?? 0,
+      breathingRateRpm: estimate.breathingRateRpm,
+      hrvRmssdMs: estimate.hrvRmssdMs ?? undefined,
+      sdnnMs: estimate.sdnnMs ?? undefined,
+      avgIbiMs: estimate.avgIbiMs ?? undefined,
       beatCount: estimate.beatCount,
       signalQualityPct: estimate.signalQualityPct,
       durationSec: Math.round(estimate.elapsedSec),
+      analysisSec: Math.round(estimate.analysisSec),
       sampleRateHz: estimate.sampleRateHz,
       usedGyroscope: estimate.usedGyroscope,
       method: estimate.usedGyroscope ? 'scg-gcg' : 'scg',
@@ -484,11 +492,11 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
 
   const exportCsv = () => {
     if (vitals.length === 0) return;
-    const header = 'timestamp,heart_rate_bpm,breathing_rate_rpm,hrv_rmssd_ms,sdnn_ms,avg_ibi_ms,beats,sqi_pct,duration_sec,sample_rate_hz,method\n';
+    const header = 'timestamp,heart_rate_bpm,breathing_rate_rpm,hrv_rmssd_ms,sdnn_ms,avg_ibi_ms,beats,analysis_sec,sqi_pct,duration_sec,sample_rate_hz,method\n';
     const rows = vitals
       .map(
         (v) =>
-          `${new Date(v.timestamp).toISOString()},${v.heartRateBpm},${v.breathingRateRpm},${v.hrvRmssdMs ?? ''},${v.sdnnMs ?? ''},${v.avgIbiMs ?? ''},${v.beatCount ?? ''},${v.signalQualityPct},${v.durationSec},${v.sampleRateHz ?? ''},${v.method}`
+          `${new Date(v.timestamp).toISOString()},${v.heartRateBpm},${v.breathingRateRpm ?? ''},${v.hrvRmssdMs ?? ''},${v.sdnnMs ?? ''},${v.avgIbiMs ?? ''},${v.beatCount ?? ''},${v.analysisSec ?? ''},${v.signalQualityPct},${v.durationSec},${v.sampleRateHz ?? ''},${v.method}`
       )
       .join('\n');
     const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8' });
@@ -503,7 +511,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
   const progressPct = Math.min(100, Math.round((estimate.elapsedSec / targetSec) * 100));
   const hintText =
     phase === 'complete'
-      ? `Scan complete (${Math.round(estimate.elapsedSec)}s) — review Cardio-Wave below & tap Save Reading`
+      ? !estimate.isReliableLock || estimate.elapsedSec < targetSec - 1 ? 'Insufficient signal. Please repeat the scan.' : `Scan complete (${Math.round(estimate.elapsedSec)}s) — review Cardio-Wave below & tap Save Reading`
       : estimate.hint === 'no_sensor'
       ? 'No accelerometer detected — open on a smartphone over HTTPS'
       : estimate.hint === 'dead_sensor'
@@ -521,7 +529,8 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
       : 'Low cardiac vibration — press phone gently flat against center of chest';
 
   const canSave =
-    (phase === 'scanning' || phase === 'complete') &&
+    phase === 'complete' && estimate.isReliableLock &&
+    estimate.elapsedSec >= targetSec - 1 &&
     estimate.heartRateBpm !== null &&
     estimate.signalQualityPct >= 48 &&
     estimate.beatCount >= 6;
@@ -580,7 +589,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
       {savedBanner && (
         <div role="status" className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          Reading saved — Summary and Doctor Brief updated!
+          Reading added to your scan history.
         </div>
       )}
 
@@ -602,7 +611,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
               <div className="text-sm leading-relaxed text-slate-400">
                 <p className="font-semibold text-white text-sm">Supine Chest Placement</p>
                 <p className="mt-0.5">
-                  Lie flat, tap <strong className="text-slate-200">Start Scan</strong>, wait for the 3-second beep, then rest phone <strong className="text-slate-200">screen-up on your mid-sternum</strong>. Screen stays awake automatically.
+                  Lie flat, tap <strong className="text-slate-200">Start Scan</strong>, wait for the 3-second beep, then rest phone <strong className="text-slate-200">screen-up on your mid-sternum</strong>. Keep the screen awake.
                 </p>
               </div>
             </div>
@@ -694,7 +703,8 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
           </div>
 
           {/* 4 Primary Vital Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <ExperimentalTag />
+          <div className="scan-dials grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div
               className={`p-4 rounded-xl border transition-all duration-150 ${
                 heartFlash
@@ -750,9 +760,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 <p className="text-xs text-slate-500 font-mono mt-0.5">
                   SDNN: {estimate.sdnnMs ?? '--'} ms
                 </p>
-              ) : (
-                <p className="mt-1"><ExperimentalTag /></p>
-              )}
+              ) : null}
             </div>
 
             <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
@@ -777,12 +785,11 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                 <p className="text-xs text-slate-500 font-mono mt-0.5">
                   {estimate.regularityPct !== null ? `Reg: ${estimate.regularityPct}%` : `${estimate.beatCount} beats`}
                 </p>
-              ) : (
-                <p className="mt-1"><ExperimentalTag /></p>
-              )}
+              ) : null}
             </div>
           </div>
 
+          <p className="text-xs text-slate-400">Experimental estimates · Beat count covers the most recent {Math.round(estimate.analysisSec)} seconds. Unavailable measurements stay blank.</p>
           {/* Cardio-Wave Viewer (with Systolic AO Beat Markers) */}
           <div className="space-y-3">
             <div>
@@ -947,7 +954,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                     )}
                     <Button variant="outline"
                       type="button"
-                      onClick={() => onDeleteReading(v.id)}
+                      onClick={() => {if (confirm("Remove this saved scan?")) onDeleteReading(v.id)}}
                       title="Delete this reading"
                       className="text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-rose-300 hover:border-rose-500/50 cursor-pointer"
                     >
@@ -961,7 +968,7 @@ export function ScgScanView({ vitals, onSaveReading, onDeleteReading, onScanning
                   </span>
                   <span>
                     <strong className="text-sky-300">
-                      {v.breathingRateRpm > 0 ? v.breathingRateRpm : '--'}
+                      {v.breathingRateRpm !== null && v.breathingRateRpm > 0 ? v.breathingRateRpm : '--'}
                     </strong>{' '}
                     RPM
                   </span>

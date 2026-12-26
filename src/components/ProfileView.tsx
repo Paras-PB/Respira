@@ -44,7 +44,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">Your Profile</h2>
+        <h2 className="text-2xl font-bold text-white tracking-tight">Profile & settings</h2>
         <p className="text-sm text-slate-400 mt-0.5">
           Used in the greeting and the Doctor Brief. Saved only on this device.
         </p>
@@ -53,7 +53,7 @@ export function ProfileView({ profile, onSaveProfile }: ProfileViewProps) {
       {saved && (
         <div className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm">
           <CheckCircle2 className="h-4 w-4" />
-          Profile saved on this device.
+          Profile updated.
         </div>
       )}
 

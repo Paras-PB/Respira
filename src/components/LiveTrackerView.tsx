@@ -11,7 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { RespiraAudioEngine } from '../lib/audioEngine';
-import { BOUT_GAP_MS } from '../lib/analytics';
+import { BOUT_GAP_MS, clusterIntoBouts } from '../lib/analytics';
 import type {
   AudioEngineStatus,
   CoughEvent,
@@ -106,7 +106,9 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
   const [burstAssist, setBurstAssist] = useState(false);
   const [undoEventId, setUndoEventId] = useState<string | null>(null);
   const undoTimerRef = useRef<number | null>(null);
-  const lastWasNewBoutRef = useRef(false);
+  const sessionEvents = useRef<CoughEvent[]>([]);
+  const run = useRef(0);
+  const lastPrediction = useRef(-1);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [sessionCoughs, setSessionCoughs] = useState(0);
   const [sessionBouts, setSessionBouts] = useState(0);
@@ -118,7 +120,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
       time: string;
       label: string;
       confidence: number;
-      engine: 'YAMNet' | 'Fallback';
+      engine: 'YAMNet' | 'Fallback' | 'Manual';
     }>
   >([]);
   const [classification, setClassification] = useState<LiveClassification>({
@@ -158,7 +160,8 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
 
   useEffect(() => {
     return () => {
-      // Leaving the tab mid-session still saves the tracked time.
+      run.current++;
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
       finishSession();
       engineRef.current?.stop();
       onListeningChange?.(false);
@@ -213,7 +216,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         }),
         label,
         confidence: Math.round(confidence * 100),
-        engine: engineMode === 'yamnet' ? 'YAMNet' : 'Fallback',
+        engine: label.startsWith('Cough added manually') ? 'Manual' : engineMode === 'yamnet' ? 'YAMNet' : 'Fallback',
       },
       ...prev.slice(0, 14),
     ]);
@@ -228,7 +231,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
     const now = Date.now();
     const isNewBout = now - lastCoughTimeRef.current > BOUT_GAP_MS;
     lastCoughTimeRef.current = now;
-    lastWasNewBoutRef.current = isNewBout;
+
     setSessionCoughs((c) => c + 1);
     if (isNewBout) setSessionBouts((b) => b + 1);
 
@@ -236,13 +239,15 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
     window.setTimeout(() => setFlashHit(false), 500);
 
     const eventId = `${manual ? 'manual' : 'live'}-${now}-${Math.random().toString(36).slice(2, 6)}`;
-    onRecordEvent({
+    const record: CoughEvent = {
       id: eventId,
       timestamp: now,
       confidence,
-      source: 'live',
+      source: manual ? 'manual' : engineMode,
       label: 'cough',
-    });
+    };
+    sessionEvents.current.push(record);
+    onRecordEvent(record);
 
     // Undo window: wrong detections must be removable right away.
     setUndoEventId(eventId);
@@ -256,14 +261,18 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
   const undoLastCough = () => {
     if (!undoEventId) return;
     onDeleteEvent(undoEventId);
-    setSessionCoughs((c) => Math.max(0, c - 1));
-    if (lastWasNewBoutRef.current) setSessionBouts((b) => Math.max(0, b - 1));
+    const remaining = sessionEvents.current.filter(event => event.id !== undoEventId);
+    sessionEvents.current = remaining;
+    lastCoughTimeRef.current = remaining.at(-1)?.timestamp ?? 0;
+    setSessionCoughs(remaining.length);
+    setSessionBouts(clusterIntoBouts(remaining).length);
     setUndoEventId(null);
     if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
     pushLog('Last cough removed (undo)', 1, 'heuristic');
   };
 
   const toggleMic = async () => {
+    const attempt = ++run.current;
     setError(null);
     setStatusNote(null);
 
@@ -280,6 +289,13 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
       engine.setMicGain(micGain);
       engineRef.current = engine;
       setElapsedSec(0);
+      setSessionCoughs(0);
+      setSessionBouts(0);
+      setLiveLog([]);
+      setUndoEventId(null);
+      sessionEvents.current = [];
+      lastCoughTriggerRef.current = lastCoughTimeRef.current = lastSecondaryLogRef.current = 0;
+      lastPrediction.current = -1;
       const started = await engine.start(
         (waveform, cls) => {
           // Detection runs on every audio frame; React state (bars,
@@ -297,6 +313,8 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
             (burstAssistRef.current && cls.burstConfirmed);
           drawWaveform(waveform, isCoughHit);
 
+          if (attempt !== run.current || cls.timestamp === lastPrediction.current) return;
+          lastPrediction.current = cls.timestamp;
           const now = Date.now();
           if (isCoughHit && now - lastCoughTriggerRef.current >= cooldownRef.current) {
             lastCoughTriggerRef.current = now;
@@ -327,6 +345,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         }
       );
       // False means the user cancelled during loading: mic stays off.
+      if (attempt !== run.current) return;
       setIsListening(started);
       if (started) {
         sessionStartedAtRef.current = Date.now();
@@ -334,6 +353,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         setEngineStatus('idle');
       }
     } catch (err) {
+      if (attempt !== run.current) return;
       setError(
         err instanceof Error
           ? `Microphone unavailable: ${err.message}`
@@ -343,6 +363,20 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
       setEngineStatus('idle');
     }
   };
+
+  useEffect(() => {
+    function interrupt() {
+      if (!document.hidden) return;
+      run.current++;
+      engineRef.current?.stop();
+      finishSession();
+      setIsListening(false);
+      setEngineStatus('idle');
+      setStatusNote('Tracking stopped while this page was hidden.');
+    }
+    document.addEventListener('visibilitychange', interrupt);
+    return () => document.removeEventListener('visibilitychange', interrupt);
+  }, []);
 
   const formatTimer = (sec: number) => {
     const h = String(Math.floor(sec / 3600)).padStart(2, '0');
@@ -358,7 +392,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Live Cough Tracker</h2>
+          <h2 className="text-2xl font-bold text-white tracking-tight">Live tracker</h2>
           <p className="text-sm text-slate-400 mt-0.5">
             {advanced ? (
               <>16 kHz normalized <strong>MediaPipe YAMNet</strong> ML + overlapping-hop peak pooling & burst fusion</>
@@ -405,10 +439,10 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main Waveform & ML Panel */}
         <Card
-     className={`xl:col-span-2 p-6 border transition-colors duration-200 space-y-5 ${
+     className={`lg:col-span-2 p-6 border transition-colors duration-200 space-y-5 ${
       flashHit ? 'border-rose-500 shadow-lg shadow-rose-500/20' : 'border-slate-800'
      }`}
     >
@@ -446,7 +480,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
             aria-label="Live microphone waveform"
             width={760}
             height={170}
-            className="w-full h-44 rounded-xl border border-slate-800 bg-[#050505]"
+            className="w-full h-56 rounded-xl border border-slate-800 bg-[#050505]"
           />
 
           {/* Live Mic Volume Meter */}
@@ -481,7 +515,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                   <Mic className="h-4 w-4" />
                 )}
                 {engineStatus === 'loading'
-                  ? 'Loading Model…'
+                  ? 'Cancel startup'
                   : isListening
                   ? 'Stop Listening'
                   : 'Start Microphone'}
@@ -491,7 +525,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {advanced && <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="text-sm text-slate-400">
                 <span className="flex items-center justify-between mb-1">
                   <span className="inline-flex items-center gap-1">
@@ -517,12 +551,12 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 </span>
                 <Slider aria-label="Cooldown between coughs" min={500} max={3000} step={250} value={[cooldownMs]} onValueChange={([v]) => setCooldownMs(v)} className="w-full" />
               </label>
-            </div>
+            </div>}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline"
                 type="button"
-                onClick={() => registerCough(1, 'heuristic', false, true)}
+                onClick={() => registerCough(0, 'heuristic', false, true)}
                 className="px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-sm font-semibold hover:bg-slate-700 cursor-pointer"
               >
                 Add cough manually
@@ -535,7 +569,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
               >
                 Undo last cough
               </Button>
-              <div
+              {advanced && <div
                 title="When on, a sharp burst plus a moderate ML score can log a cough below your sensitivity threshold."
                 className={`inline-flex min-h-10 items-center gap-2.5 px-4 py-2 rounded-xl border text-sm font-semibold ${
                   burstAssist
@@ -547,7 +581,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                 <Label htmlFor="burst-assist" className="cursor-pointer text-sm font-semibold">
                   Burst assist {burstAssist ? 'on' : 'off'} (may log below threshold)
                 </Label>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -628,7 +662,7 @@ export function LiveTrackerView({ onRecordEvent, onDeleteEvent, onSessionEnd, on
                       {item.time}{advanced ? ` · ${item.engine}` : ''}
                     </span>
                   </div>
-                  {advanced && <span className="font-mono text-cyan-300">{item.confidence}%</span>}
+                  {advanced && item.engine !== 'Manual' && <span className="font-mono text-cyan-300">{item.confidence}%</span>}
                 </div>
               ))
             )}
