@@ -17,7 +17,9 @@ Respira is an experimental, browser-based respiratory journal. Its measurements 
 
 Settings provides backup, restore and clear. JSON and CSV files are unencrypted. Records belong to the browser and origin where they were created. Export before switching browsers or domains. Demo and preview sites cannot see production data.
 
-The app reads older v3 records and writes one revisioned snapshot after an edit. Writes use Web Locks on a secure origin. A conflicting edit in another tab pauses writes until reload. A failed replacement leaves the existing snapshot intact. Review excluded rows before restoring. Clearing records retains the profile and preferences.
+The app reads older v3 records and writes one revisioned snapshot after an edit. Writes use Web Locks on a secure origin. A conflicting edit in another tab pauses writes until reload. A failed replacement leaves the existing snapshot intact. Clearing records retains the profile and preferences.
+
+To restore, choose **Import backup** and review the counts and excluded rows. If you have records or a customized profile, choose **Save recovery copy**, then **Verify saved copy** and select the downloaded `respira-recovery.json`. Respira checks the file locally. **Replace records** becomes available when the copy matches your current data. Keep the recovery file private. You can import it later to undo the replacement.
 
 Use the browser install menu or Add to Home Screen after the first online visit. Only the app shell and local assets are cached for offline use. The first model load and air quality requests require a connection. Reopen all tabs to activate a waiting update.
 

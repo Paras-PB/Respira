@@ -291,16 +291,29 @@ export function createBackup(state: RespiraState): RespiraBackup {
   };
 }
 
-export function downloadBackup(state: RespiraState): void {
+export function needsRecoveryCopy(state: RespiraState): boolean {
+  const { events, sessions, vitals, checkIns, airQuality, profile } = state;
+  return [events, sessions, vitals, checkIns, airQuality].some(rows => rows.length > 0) ||
+    (Object.keys(DEFAULT_PROFILE) as (keyof PatientProfile)[]).some(key => profile[key] !== DEFAULT_PROFILE[key]);
+}
+
+export function matchesRecoveryCopy(text: string, state: RespiraState): boolean {
+  const copy = readBackup(text);
+  // Normalize property order on both sides, including newly created records.
+  return !!copy && copy.rejected === 0 &&
+    JSON.stringify(copy.state) === JSON.stringify(validateState(state));
+}
+
+export function downloadBackup(state: RespiraState, filename = 'respira-backup.json'): void {
   const blob = new Blob([JSON.stringify(createBackup(state), null, 2)], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'respira-backup.json';
+  a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**

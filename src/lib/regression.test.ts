@@ -4,7 +4,7 @@ import { mergeAirQualityHistory } from './aqi';
 import { demoState } from './demo';
 import { RespiraScgEngine } from './scgEngine';
 import { DEFAULT_PROFILE } from './seedData';
-import { commitSnapshot, createBackup, loadSnapshot, readBackup, validateState } from './storage';
+import { commitSnapshot, createBackup, loadSnapshot, matchesRecoveryCopy, needsRecoveryCopy, readBackup, validateState } from './storage';
 
 const now=new Date(2026,2,9,12);
 const midnight=+dayStart(now,0);
@@ -51,6 +51,22 @@ it('rejects unsupported backups and previews excluded rows',()=>{
   expect(readBackup(JSON.stringify({...backup,version:999}))).toBeNull();
   expect(readBackup(JSON.stringify({...backup,state:{...backup.state,events:'string'}}))).toBeNull();
   expect(readBackup(JSON.stringify({...backup,state:{...backup.state,events:[{}]}}))?.rejected).toBe(1);
+});
+
+it('requires a verified current copy for records or a customized profile',()=>{
+  const empty=validateState({});
+  const profileOnly={...empty,profile:{...empty.profile,city:'Sample'}};
+  const current={...empty,events:[event(1000)]};
+  expect(needsRecoveryCopy(empty)).toBe(false);
+  expect(needsRecoveryCopy(profileOnly)).toBe(true);
+  expect(needsRecoveryCopy(current)).toBe(true);
+  const json=JSON.stringify(createBackup(current));
+  expect(matchesRecoveryCopy(json,current)).toBe(true);
+  expect(matchesRecoveryCopy(json,{...current,profile:profileOnly.profile})).toBe(false);
+  expect(matchesRecoveryCopy(json,{...current,events:[event(2000)]})).toBe(false);
+  expect(matchesRecoveryCopy('broken',current)).toBe(false);
+  const invalid={...createBackup(current),state:{...current,events:[...current.events,{}]}};
+  expect(matchesRecoveryCopy(JSON.stringify(invalid),current)).toBe(false);
 });
 
 it('preserves originals on a failed write and prevents resurrection by a stale tab',()=>{

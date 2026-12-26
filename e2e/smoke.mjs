@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -62,6 +63,40 @@ try {
       await page.locator('.content h2').first().waitFor();
       await fits();
     }
+    // A download request can be cancelled. Only a matching file permits replacement.
+    const before=await read();
+    const incoming={app:'respira',version:1,state:{...before.state,events:[]}};
+    const file=buffer=>({name:'test.json',mimeType:'application/json',buffer});
+    const choose=async (name,buffer)=>{
+      const [picker]=await Promise.all([page.waitForEvent('filechooser'),button(name).click()]);
+      await picker.setFiles(file(buffer));
+    };
+    const target=Buffer.from(JSON.stringify(incoming));
+    await choose('Import backup',target);
+    const replace=button('Replace records');
+    await replace.waitFor();
+    assert.ok(await replace.isDisabled());
+    await choose('Verify saved copy',target);
+    await page.getByText(/does not match the current records/).waitFor();
+    assert.ok(await replace.isDisabled());
+    const [recovery]=await Promise.all([page.waitForEvent('download'),button('Save recovery copy').click()]);
+    assert.equal(recovery.suggestedFilename(),'respira-recovery.json');
+    const bytes=await readFile(await recovery.path());
+    assert.deepEqual(JSON.parse(bytes.toString()).state,before.state);
+    assert.ok(await replace.isDisabled());
+    await choose('Verify saved copy',bytes);
+    await page.getByText('Recovery copy verified.').waitFor();
+    assert.ok(await replace.isEnabled());
+    page.once('dialog',d=>d.dismiss());
+    await replace.click();
+    assert.deepEqual(await read(),before);
+    await page.locator('#profile-name').fill('Test profile');
+    await button('Save Profile').click();
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.profile.name==='Test profile',key);
+    assert.ok(await replace.isDisabled());
+    await button('Cancel').click();
+    await fits();
+
     const other=await ctx.newPage();
     await other.goto('/summary');
     await other.getByRole('heading',{name:'Respiratory dashboard'}).waitFor();
